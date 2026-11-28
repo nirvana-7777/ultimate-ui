@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EPGService } from '@/services/epgService';
 import { useProviders } from '@/hooks/useProviders';
 import { useProviderChannels } from '@/hooks/useProviderChannels';
 import { useEpgSelection } from '@/hooks/useEpgSelection';
 import { usePlayback } from '@/hooks/usePlayback';
+import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
 import { ProviderColumn } from '@/components/epg/ProviderColumn';
 import { ChannelColumn } from '@/components/epg/ChannelColumn';
 import { TimelineColumn } from '@/components/epg/TimelineColumn';
@@ -117,10 +118,53 @@ export function EPGPage() {
     [selectChannel]
   );
 
-  const stage = channel ? 'timeline' : provider ? 'channels' : 'providers';
+  const stage: 'providers' | 'channels' | 'timeline' = channel
+    ? 'timeline'
+    : provider
+      ? 'channels'
+      : 'providers';
+
+  // Direction of the last level change; drives the slide-in animation (narrow screens).
+  const STAGE_ORDER = { providers: 0, channels: 1, timeline: 2 } as const;
+  const prevStage = useRef(stage);
+  const direction = useRef<'forward' | 'back'>('forward');
+  if (prevStage.current !== stage) {
+    direction.current = STAGE_ORDER[stage] > STAGE_ORDER[prevStage.current] ? 'forward' : 'back';
+    prevStage.current = stage;
+  }
+
+  // Remember where we came from so a swipe left can go "forward" again after going back.
+  const lastSelection = useRef<{ provider: string | null; channel: string | null }>({
+    provider: null,
+    channel: null,
+  });
+  useEffect(() => {
+    if (!provider) return;
+    if (lastSelection.current.provider !== provider) {
+      lastSelection.current = { provider, channel: null };
+    }
+    if (channelParam) lastSelection.current.channel = channelParam;
+  }, [provider, channelParam]);
+
+  const browserRef = useRef<HTMLDivElement>(null);
+  useSwipeNavigation(browserRef, {
+    onBack: () => {
+      if (channel) selectChannel(null);
+      else if (provider) selectProvider(null);
+    },
+    onForward: () => {
+      const last = lastSelection.current;
+      if (!provider) {
+        if (last.provider) selectProvider(last.provider);
+      } else if (!channel) {
+        const target = channels.channels.find((c) => String(c.id) === last.channel);
+        if (target) handleSelectChannel(target);
+      }
+    },
+  });
 
   return (
-    <div className="epg-browser" data-stage={stage}>
+    <div className="epg-browser" data-stage={stage} data-dir={direction.current} ref={browserRef}>
       <ProviderColumn
         providers={providers.providers}
         loading={providers.loading}
