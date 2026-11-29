@@ -4,7 +4,77 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add person lane" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="use swipe navigation">
+      <change afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/AndroidProjectSystem.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/compiler.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/deploymentTargetSelector.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/migrations.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/misc.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/.idea/runConfigurations.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/.gitignore" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/build.gradle" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/capacitor.build.gradle" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/proguard-rules.pro" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/release/baselineProfiles/0/app-release.dm" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/release/baselineProfiles/1/app-release.dm" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/release/output-metadata.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/AndroidManifest.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/java/com/ultimate/player/MainActivity.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-land-hdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-land-mdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-land-xhdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-land-xxhdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-land-xxxhdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-port-hdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-port-mdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-port-xhdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-port-xxhdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-port-xxxhdpi/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable/ic_launcher_background.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable/splash.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/layout/activity_main.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-hdpi/ic_launcher.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-mdpi/ic_launcher.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/values/ic_launcher_background.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/values/strings.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/values/styles.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/xml/file_paths.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/build.gradle" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/capacitor.settings.gradle" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/gradle.properties" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/gradle/wrapper/gradle-wrapper.jar" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/gradle/wrapper/gradle-wrapper.properties" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/gradlew" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/gradlew.bat" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/settings.gradle" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/variables.gradle" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/capacitor.config.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/static/dist/assets/index.css" beforeDir="false" afterPath="$PROJECT_DIR$/src/static/dist/assets/index.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/static/dist/assets/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/src/static/dist/assets/index.js" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,30 +148,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00164" summary="change to react">
-      <option name="closed" value="true" />
-      <created>1794664451265</created>
-      <option name="number" value="00164" />
-      <option name="presentableId" value="LOCAL-00164" />
-      <option name="project" value="LOCAL" />
-      <updated>1794664451265</updated>
-    </task>
-    <task id="LOCAL-00165" summary="change to react">
-      <option name="closed" value="true" />
-      <created>1794664506140</created>
-      <option name="number" value="00165" />
-      <option name="presentableId" value="LOCAL-00165" />
-      <option name="project" value="LOCAL" />
-      <updated>1794664506140</updated>
-    </task>
-    <task id="LOCAL-00166" summary="change to react">
-      <option name="closed" value="true" />
-      <created>1794677410188</created>
-      <option name="number" value="00166" />
-      <option name="presentableId" value="LOCAL-00166" />
-      <option name="project" value="LOCAL" />
-      <updated>1794677410188</updated>
     </task>
     <task id="LOCAL-00167" summary="change to react">
       <option name="closed" value="true" />
@@ -471,15 +517,37 @@
       <option name="project" value="LOCAL" />
       <updated>1795804332679</updated>
     </task>
-    <option name="localTasksCounter" value="213" />
+    <task id="LOCAL-00213" summary="hero details">
+      <option name="closed" value="true" />
+      <created>1795866529872</created>
+      <option name="number" value="00213" />
+      <option name="presentableId" value="LOCAL-00213" />
+      <option name="project" value="LOCAL" />
+      <updated>1795866529872</updated>
+    </task>
+    <task id="LOCAL-00214" summary="hero details scaling">
+      <option name="closed" value="true" />
+      <created>1795871908839</created>
+      <option name="number" value="00214" />
+      <option name="presentableId" value="LOCAL-00214" />
+      <option name="project" value="LOCAL" />
+      <updated>1795871908840</updated>
+    </task>
+    <task id="LOCAL-00215" summary="use swipe navigation">
+      <option name="closed" value="true" />
+      <created>1795900546493</created>
+      <option name="number" value="00215" />
+      <option name="presentableId" value="LOCAL-00215" />
+      <option name="project" value="LOCAL" />
+      <updated>1795900546493</updated>
+    </task>
+    <option name="localTasksCounter" value="216" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="Initial" />
-    <MESSAGE value="Fix EPG Loading" />
     <MESSAGE value="Add Streaming Channels EPG" />
     <MESSAGE value="Split epg_ui.js" />
     <MESSAGE value="Stricter Linting" />
@@ -502,6 +570,9 @@
     <MESSAGE value="change to use original mpd" />
     <MESSAGE value="add events tab" />
     <MESSAGE value="add person lane" />
-    <option name="LAST_COMMIT_MESSAGE" value="add person lane" />
+    <MESSAGE value="hero details" />
+    <MESSAGE value="hero details scaling" />
+    <MESSAGE value="use swipe navigation" />
+    <option name="LAST_COMMIT_MESSAGE" value="use swipe navigation" />
   </component>
 </project>
