@@ -2,8 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/static/dist/' : '/',
+// `vite build --mode android` builds the Capacitor app: relative asset paths, own output folder.
+export default defineConfig(({ command, mode }) => ({
+  base: command === 'build' ? (mode === 'android' ? './' : '/static/dist/') : '/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -20,6 +21,8 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: process.env.VITE_OUT_DIR
       ? path.resolve(process.env.VITE_OUT_DIR)
+      : mode === 'android'
+      ? path.resolve(__dirname, 'dist-android')
       : path.resolve(__dirname, '../src/static/dist'),
     emptyOutDir: true,
     copyPublicDir: false,

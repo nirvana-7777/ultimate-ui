@@ -560,6 +560,14 @@ def health():
     )
 
 
+@app.route("/api/ui-config", methods=["GET"])
+def ui_config():
+    """Public SPA settings as JSON: the data templates/spa.html embeds as
+    window.__ULTIMATE_CONFIG__. The Android app has no template and loads them
+    here at start (same whitelist, see SPA_CONFIG_KEYS)."""
+    return jsonify(_public_spa_config(config.to_dict()))
+
+
 @app.route("/favicon.ico")
 def favicon():
     return "", 204

@@ -1,0 +1,3 @@
+node_modules/
+# Android build of the SPA (npm run build:android); cap sync copies it into android/
+dist-android/

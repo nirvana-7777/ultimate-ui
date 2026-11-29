@@ -1,3 +1,5 @@
+import { apiUrl } from '@/lib/platform';
+
 export class ApiError extends Error {
   status: number;
   /** Parsed JSON error body, when the server sent one. */
@@ -22,7 +24,7 @@ interface RequestOptions extends RequestInit {
 }
 
 async function request<T>(url: string, options?: RequestOptions): Promise<T> {
-  const response = await fetch(url, {
+  const response = await fetch(apiUrl(url), {
     credentials: 'same-origin',
     headers: {
       Accept: 'application/json',

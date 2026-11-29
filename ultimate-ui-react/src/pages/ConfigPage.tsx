@@ -5,6 +5,8 @@ import { useTheme } from '@/hooks/useTheme';
 import type { Theme } from '@/lib/theme';
 import { useToast } from '@/lib/toast';
 import { ProvidersPage } from './ProvidersPage';
+import { NativeServerCard } from '@/components/native/NativeGate';
+import { isNative } from '@/lib/platform';
 
 const TABS = [
   { id: 'backend', label: 'Backend-Einstellungen' },
@@ -211,6 +213,8 @@ export function ConfigPage() {
           Einstellungen für Ultimate UI und Backend-Verbindungen
         </p>
       </div>
+
+      {isNative() && <NativeServerCard />}
 
       <div className="config-tabs" role="tablist">
         {TABS.map((t) => (

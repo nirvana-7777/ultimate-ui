@@ -31,6 +31,22 @@ class TestAppRoutes:
         assert data["status"] == "healthy"
         assert data["service"] == "ultimate-ui"
 
+    def test_ui_config_is_the_spa_bootstrap_data(self, client):
+        """The Android app loads the settings the template embeds for browsers."""
+        response = client.get("/api/ui-config")
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "no-store"
+        data = json.loads(response.data)
+        assert set(data) == {
+            "webepg",
+            "ultimate_backend",
+            "vod_crawler",
+            "ui",
+            "player",
+            "database",
+            "catchup",
+        }
+
     def test_legacy_epg_route_redirects(self, client):
         """The old server-rendered /epg page now lives at '/'."""
         response = client.get("/epg")

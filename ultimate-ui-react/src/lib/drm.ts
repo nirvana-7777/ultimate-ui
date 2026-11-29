@@ -11,6 +11,8 @@
  * NOTE: a cross-origin fetch can only read this header if the backend lists
  * it in Access-Control-Expose-Headers (see CHANGES.md).
  */
+import { isNative } from '@/lib/platform';
+
 export const DRM_HEADER = 'X-Kodi-Drm-Configs';
 
 export interface DrmInfo {
@@ -20,7 +22,7 @@ export interface DrmInfo {
   headers: Record<string, Record<string, string>>;
 }
 
-/** Headers a browser refuses to set from script; Shaka cannot send them. */
+/** Headers a browser refuses to set from script; Shaka cannot send them (ExoPlayer in the app can). */
 const FORBIDDEN_HEADERS = new Set(['user-agent', 'host', 'origin', 'referer', 'cookie']);
 
 function decodeB64Utf8(b64: string): string {
@@ -64,7 +66,7 @@ export function parseDrmHeader(value: string | null | undefined): DrmInfo | null
     const h: Record<string, string> = {};
     if (lic.req_headers) {
       for (const [k, v] of new URLSearchParams(String(lic.req_headers))) {
-        if (!FORBIDDEN_HEADERS.has(k.toLowerCase())) h[k] = v;
+        if (isNative() || !FORBIDDEN_HEADERS.has(k.toLowerCase())) h[k] = v;
       }
     }
     headers[keySystem] = h;

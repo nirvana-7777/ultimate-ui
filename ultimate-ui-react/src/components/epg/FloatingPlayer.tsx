@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import type { DrmInfo } from '@/lib/drm';
 import { useToast } from '@/lib/toast';
+import { isNative } from '@/lib/platform';
+import { playNative } from '@/lib/nativePlayer';
 
 export interface PlayerState {
   url: string;
@@ -41,6 +43,8 @@ interface Props {
  *     at a detached element with nothing re-attaching on restore.)
  *   - If shaka fails to load the stream, we fall back to video.src —
  *     native <video> still plays HLS in Safari and plain files elsewhere.
+ *   - Android app (Capacitor): no Shaka at all. The stream is handed to the
+ *     native ExoPlayer (Media3) activity and this component renders nothing.
  */
 export function FloatingPlayer({ state, onClose }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -54,12 +58,28 @@ export function FloatingPlayer({ state, onClose }: Props) {
   const toastRef = useRef(showToast);
   toastRef.current = showToast;
   const reduced = useReducedMotion();
+  const native = isNative();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Android app: hand the stream to ExoPlayer and reset the state, so the
+  // same item can be played again after the native player is closed.
+  useEffect(() => {
+    if (!native || !state) return;
+    playNative({
+      url: state.url,
+      title: state.title,
+      subtitle: state.subtitle,
+      drm: state.drm,
+    }).catch((e) => toastRef.current(`Player-Fehler: ${(e as Error).message}`, 'error'));
+    onCloseRef.current();
+  }, [state, native]);
 
   // Load shaka lazily the first time the player mounts. Keeps the main
   // bundle small (shaka is ~800 KB raw) and makes it optional — a user
   // who never plays a stream never downloads it.
   useEffect(() => {
-    if (!state) return;
+    if (!state || native) return;
     let cancelled = false;
     (async () => {
       try {
@@ -76,14 +96,14 @@ export function FloatingPlayer({ state, onClose }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [state]);
+  }, [state, native]);
 
   // Play when a new state arrives AND shaka has had a chance to load.
   // NOTE: keys on `state` object identity. Callers must set a NEW object
   // per play action (EPGPage does — setPlayer runs only inside event
   // handlers), never re-derive it during render, or playback restarts.
   useEffect(() => {
-    if (!state || !videoRef.current || !shakaReady) return;
+    if (native || !state || !videoRef.current || !shakaReady) return;
     const video = videoRef.current;
     const shaka = shakaRef.current; // namespace
     setDrmError(null);
@@ -234,7 +254,9 @@ export function FloatingPlayer({ state, onClose }: Props) {
         video.load();
       }
     };
-  }, [state, shakaReady]);
+  }, [state, shakaReady, native]);
+
+  if (native) return null;
 
   return (
     <AnimatePresence>

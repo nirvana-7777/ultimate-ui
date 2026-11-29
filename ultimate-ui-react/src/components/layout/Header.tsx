@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
+import { apiUrl } from '@/lib/platform';
 
 const TABS = [
   { to: '/', icon: '📋', label: 'EPG' },
@@ -26,7 +27,7 @@ export function Header() {
   useEffect(() => {
     const check = async () => {
       try {
-        const r = await fetch('/api/monitoring/status');
+        const r = await fetch(apiUrl('/api/monitoring/status'));
         const data = await r.json();
         setBackendOnline(!!data.webepg_health);
       } catch {

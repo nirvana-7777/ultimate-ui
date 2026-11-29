@@ -1,3 +1,24 @@
+# Unreleased - Android app: ExoPlayer, server setup
+
+## Added
+- Android (Capacitor) build: `npm run android:sync` in `ultimate-ui-react/` builds the SPA with relative asset
+  paths into `dist-android/` (`vite build --mode android`) and copies it into `android/`. The Flask build
+  (`npm run build`, `src/static/dist`) is unchanged.
+- First start asks for the address of the Ultimate UI server (the Flask container) and stores it on the device;
+  Configuration shows it with a "Server ändern" button. The settings Flask embeds for browsers are loaded from the
+  new `GET /api/ui-config` before the app is mounted.
+- Playback in the app uses ExoPlayer (Media3) in a full-screen native activity: DASH, HLS and MPEG-TS, Widevine with
+  the license server and headers from `X-Kodi-Drm-Configs`. The browser keeps using Shaka; Shaka is not loaded in
+  the app.
+- Catchup download in the app uses Android's DownloadManager.
+
+## Notes
+- `CapacitorHttp` is enabled: fetch/XHR run through Android's HTTP stack, so no CORS is needed and the Flask CSRF
+  model stays as it is. Plain-http servers are allowed (`usesCleartextTraffic`).
+- `manifest_headers` / `segment_headers` from `.../manifest/url` are still not used. The native player already
+  accepts a `headers` map; it only has to be filled from there.
+- `ultimate_backend.public_url` (or `url`) must be reachable from the phone, not a Docker hostname.
+
 # 2.6.0 - Events tab
 
 ## Added

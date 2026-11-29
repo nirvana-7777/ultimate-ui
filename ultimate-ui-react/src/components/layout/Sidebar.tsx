@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useTheme } from '@/hooks/useTheme';
+import { apiUrl } from '@/lib/platform';
 
 const NAV = [
   { to: '/', icon: '📋', label: 'EPG Anzeige', tab: 'epg' },
@@ -28,7 +29,7 @@ export function Sidebar({
   useEffect(() => {
     const check = async () => {
       try {
-        const r = await fetch('/api/monitoring/status');
+        const r = await fetch(apiUrl('/api/monitoring/status'));
         const data = await r.json();
         setBackendOnline(!!data.webepg_health);
       } catch {

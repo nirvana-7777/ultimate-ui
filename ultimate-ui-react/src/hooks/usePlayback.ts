@@ -4,6 +4,8 @@ import type { Channel, Program } from '@/lib/types';
 import type { PlayerState } from '@/components/epg/FloatingPlayer';
 import { useToast } from '@/lib/toast';
 import { describeCatchupError } from '@/lib/catchup';
+import { apiUrl, isNative } from '@/lib/platform';
+import { downloadNative } from '@/lib/nativePlayer';
 
 /** Play / catchup / download actions plus the floating player state. */
 export function usePlayback(service: EPGService) {
@@ -130,7 +132,7 @@ export function usePlayback(service: EPGService) {
         end: String(Math.floor(end.getTime() / 1000)),
         filename,
       });
-      const dlUrl = `/api/proxy/catchup/download?${params}`;
+      const dlUrl = apiUrl(`/api/proxy/catchup/download?${params}`);
       try {
         const head = await fetch(dlUrl, { method: 'HEAD' });
         if (!head.ok) {
@@ -144,7 +146,13 @@ export function usePlayback(service: EPGService) {
           );
           return;
         }
-        window.location.href = dlUrl;
+        if (isNative()) {
+          // A WebView cannot save a navigation as a file: Android's DownloadManager does.
+          await downloadNative(dlUrl, `${filename}.ts`);
+          showToast('Download gestartet (siehe Benachrichtigung)', 'success');
+        } else {
+          window.location.href = dlUrl;
+        }
       } catch {
         showToast('Download-Verbindung fehlgeschlagen', 'error');
       }
