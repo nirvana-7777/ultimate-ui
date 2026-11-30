@@ -28,12 +28,12 @@ ls "$DIST_DIR"/assets/shaka-player.compiled-*.js >/dev/null 2>&1
 check "lazy chunk shaka-player.compiled-*.js exists" $?
 
 # --- 3. Main bundle does NOT contain shaka code (laziness by size) --------
-# Negative control: when shaka was eagerly bundled, index.js was ~1.17 MB.
-# Correct: ~392 KB. Threshold 500 KB sits far from both — it fails on the
-# regression and passes on the fix.
-MAIN_SIZE=$(wc -c < "$DIST_DIR/assets/index.js")
-[ "$MAIN_SIZE" -lt 500000 ]
-check "main bundle < 500 KB (got ${MAIN_SIZE} bytes — shaka not eagerly bundled)" $?
+# Budget sits far below the ~1.17 MB "shaka eagerly bundled" failure mode
+# and above the current baseline (~501 KB as of the string additions in #NNN).
+# Raise deliberately per release; do NOT let it approach ~1.17 MB.
+MAX_MAIN=$((550 * 1024))   # 550 KiB
+[ "$MAIN_SIZE" -lt "$MAX_MAIN" ]
+check "main bundle < 550 KiB (got ${MAIN_SIZE} bytes — shaka not eagerly bundled)" $?
 
 # --- 4. Shaka code absent from main bundle (string negative control) ------
 # 'shaka.media' appears throughout the shaka library but nowhere in the app
