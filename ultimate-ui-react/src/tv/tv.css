@@ -141,6 +141,30 @@ html.tv-mode body {
   background: var(--tv-catchup);
 }
 
+/* Catchup symbol (replaces the text badge). */
+.tv-badge--icon {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  background: var(--tv-catchup);
+}
+
+.tv-catchup-icon {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.tv-cell__time .tv-catchup-icon {
+  display: inline-block;
+  margin-left: 0.6rem;
+  vertical-align: -0.15rem;
+  color: var(--tv-catchup);
+}
+
+.tv-cell.is-selected .tv-cell__time .tv-catchup-icon {
+  color: #fff;
+}
+
 .tv-bar {
   height: 0.5rem;
   border-radius: 0.3rem;
@@ -161,15 +185,6 @@ html.tv-mode body {
 .tv-row__fav {
   color: #ffc94d;
   margin-left: 0.6rem;
-}
-
-.tv-hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2.2rem;
-  padding: 1.4rem 0 0;
-  color: var(--tv-dim);
-  font-size: 1.25rem;
 }
 
 .tv-toast {
@@ -261,11 +276,15 @@ html.tv-mode body {
 .tv-panel {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 62rem;
+  width: 46rem;
   display: flex;
   background: linear-gradient(90deg, var(--tv-panel) 0 88%, transparent);
   padding: 3rem 0 2.4rem 3rem;
   box-sizing: border-box;
+}
+
+.tv-panel.has-groups {
+  width: 64rem;
 }
 
 .tv-panel__groups {
@@ -595,6 +614,11 @@ html.tv-mode body {
   background: rgba(255, 255, 255, 0.04);
 }
 
+.tv-guide__fill {
+  flex: 1;
+  background: var(--tv-panel-solid);
+}
+
 .tv-guide__now {
   position: absolute;
   top: 0;
@@ -603,12 +627,6 @@ html.tv-mode body {
   background: var(--tv-live);
   pointer-events: none;
   z-index: 2;
-}
-
-.tv-hints--guide {
-  padding: 1.2rem 4rem;
-  background: var(--tv-panel-solid);
-  flex: 1;
 }
 
 /* ---------------------------------------------------- number entry, menu */

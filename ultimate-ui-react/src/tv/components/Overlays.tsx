@@ -4,9 +4,28 @@ import { clamp } from '../format';
 import type { PlaybackState } from '../data';
 import type { TvChannel } from '../types';
 
-/** Spinner while a stream starts, error text if it cannot play. */
+const SPINNER_DELAY_MS = 3000;
+
+/** True only after `active` has held for `ms`: quick channel changes never show a spinner. */
+function useDelayed(active: boolean, ms: number): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setOn(false);
+      return;
+    }
+    const t = setTimeout(() => setOn(true), ms);
+    return () => clearTimeout(t);
+  }, [active, ms]);
+  return on;
+}
+
+/** Spinner only when a stream takes noticeably long, error text if it cannot play. */
 export function VideoStatus({ state }: { state: PlaybackState }) {
-  if (state.status === 'loading' || state.status === 'buffering') {
+  const waiting = state.status === 'loading' || state.status === 'buffering';
+  const slow = useDelayed(waiting, SPINNER_DELAY_MS);
+  if (waiting) {
+    if (!slow) return null;
     return (
       <div className="tv-status" aria-live="polite">
         <div className="tv-spinner" />

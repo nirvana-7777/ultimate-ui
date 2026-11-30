@@ -10,6 +10,10 @@
   channel, favourites (long OK / yellow / red), catchup from the guide, menu (reload, change server, exit).
 - Remote keys the WebView does not deliver (CH+/-, Guide, Info, Menu, Back, colour keys) are forwarded by
   `MainActivity` as plugin event `tvKey`. Not covered yet: audio/subtitle track selection, VOD, recordings.
+- Behaviour: Left opens the channel list (channels only), Left again the groups, Right on the list opens the guide;
+  short OK shows the info banner; choosing the channel that is already playing only shows the banner; no channel
+  numbers or key legend on screen; catchup is shown by a symbol; the loading spinner only appears after 3 s.
+- Android TV launcher entry (LEANBACK_LAUNCHER) and a 320x180 banner, so the app shows as a TV tile, not a square icon.
 
 
 ## Added

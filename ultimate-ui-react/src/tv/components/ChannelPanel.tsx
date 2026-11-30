@@ -20,7 +20,11 @@ interface Props {
   onClose(): void;
 }
 
-/** TiviMate-style panel: groups on the left, channels with "now" on the right. */
+/**
+ * Channel list (TiviMate style). It opens with the channels only; Left once more
+ * slides the groups in, Right goes back to the channels, and Right on the
+ * channels opens the programme guide.
+ */
 export function ChannelPanel({
   groups,
   initialGroupId,
@@ -38,7 +42,7 @@ export function ChannelPanel({
     const g = groups.find((x) => x.id === initialGroupId) ?? groups[0];
     return Math.max(0, g?.channels.findIndex((c) => c.uid === currentUid) ?? 0);
   });
-  const [col, setCol] = useState<'groups' | 'channels'>('channels');
+  const [showGroups, setShowGroups] = useState(false);
 
   const group = groups[clamp(gIdx, 0, groups.length - 1)];
   const channels = group?.channels ?? [];
@@ -60,19 +64,20 @@ export function ChannelPanel({
         onGuide();
         break;
       case 'left':
-        setCol('groups');
+        setShowGroups(true);
         break;
       case 'right':
-        setCol('channels');
+        if (showGroups) setShowGroups(false);
+        else onGuide();
         break;
       case 'up':
-        if (col === 'groups') {
+        if (showGroups) {
           setGIdx(clamp(gIdx - 1, 0, groups.length - 1));
           setCIdx(0);
         } else setCIdx(clamp(sel - 1, 0, channels.length - 1));
         break;
       case 'down':
-        if (col === 'groups') {
+        if (showGroups) {
           setGIdx(clamp(gIdx + 1, 0, groups.length - 1));
           setCIdx(0);
         } else setCIdx(clamp(sel + 1, 0, channels.length - 1));
@@ -84,13 +89,13 @@ export function ChannelPanel({
         setCIdx(clamp(sel + VISIBLE, 0, channels.length - 1));
         break;
       case 'ok':
-        if (col === 'groups') setCol('channels');
+        if (showGroups) setShowGroups(false);
         else if (channels[sel]) onPlay(channels[sel], group.id);
         break;
       case 'okLong':
       case 'menu':
       case 'yellow':
-        if (channels[sel]) onToggleFavorite(channels[sel]);
+        if (!showGroups && channels[sel]) onToggleFavorite(channels[sel]);
         break;
       default:
         break;
@@ -99,17 +104,19 @@ export function ChannelPanel({
   });
 
   return (
-    <div className="tv-panel" role="dialog" aria-label="Senderliste">
-      <div className={`tv-panel__groups ${col === 'groups' ? 'is-active' : ''}`}>
-        {groups.map((g, i) => (
-          <div key={g.id} className={`tv-group ${i === gIdx ? 'is-selected' : ''}`}>
-            <span>{g.label}</span>
-            <small>{g.channels.length}</small>
-          </div>
-        ))}
-      </div>
+    <div className={`tv-panel ${showGroups ? 'has-groups' : ''}`} role="dialog" aria-label="Senderliste">
+      {showGroups && (
+        <div className="tv-panel__groups is-active">
+          {groups.map((g, i) => (
+            <div key={g.id} className={`tv-group ${i === gIdx ? 'is-selected' : ''}`}>
+              <span>{g.label}</span>
+              <small>{g.channels.length}</small>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <div className={`tv-panel__list ${col === 'channels' ? 'is-active' : ''}`}>
+      <div className={`tv-panel__list ${showGroups ? '' : 'is-active'}`}>
         <div className="tv-panel__title">
           {group?.label} <small>{sel + 1} / {channels.length}</small>
         </div>
@@ -122,8 +129,7 @@ export function ChannelPanel({
               key={c.uid}
               className={`tv-row ${idx === sel ? 'is-selected' : ''} ${c.uid === currentUid ? 'is-current' : ''}`}
             >
-              <span className="tv-row__num">{c.number}</span>
-              <ChannelLogo name={c.display_name} url={c.icon_url} size={44} />
+              <ChannelLogo name={c.display_name} url={c.icon_url} size={48} />
               <div className="tv-row__text">
                 <div className="tv-row__name">
                   {c.display_name}
@@ -140,13 +146,6 @@ export function ChannelPanel({
           );
         })}
         {channels.length === 0 && <div className="tv-empty">Keine Kanäle in dieser Gruppe</div>}
-        <div className="tv-hints">
-          <span><b>OK</b> Wiedergabe</span>
-          <span><b>OK lang</b> Favorit</span>
-          <span><b>◀</b> Gruppen</span>
-          <span><b>Guide</b> Programm</span>
-          <span><b>Zurück</b> Schließen</span>
-        </div>
       </div>
     </div>
   );

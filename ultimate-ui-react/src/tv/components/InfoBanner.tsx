@@ -1,21 +1,25 @@
 import { ChannelLogo } from '@/components/epg/ChannelLogo';
 import type { Program } from '@/lib/types';
 import { clamp, fmtMinutes, fmtRange, fmtTime } from '../format';
-import type { TvEpg, PlaybackStatus } from '../data';
+import type { TvEpg } from '../data';
 import type { TvChannel } from '../types';
+import { CatchupIcon } from './CatchupIcon';
 
 interface Props {
   visible: boolean;
   channel: TvChannel | null;
   catchup: Program | null;
-  status: PlaybackStatus;
   favorite: boolean;
   epg: TvEpg;
   now: number;
 }
 
-/** Bottom banner shown when zapping or on Info: channel, now (with progress) and next. */
-export function InfoBanner({ visible, channel, catchup, status, favorite, epg, now }: Props) {
+/**
+ * Bottom banner (on OK, Info, zapping): logo and name, the running programme with
+ * progress, and what comes next. Live is the default and shows nothing special;
+ * a playing catchup programme is marked with the catchup symbol.
+ */
+export function InfoBanner({ visible, channel, catchup, favorite, epg, now }: Props) {
   if (!channel) return null;
   const { now: cur, next } = epg.nowNext(channel, now);
   const pct = cur ? clamp(((now - cur.start) / (cur.end - cur.start)) * 100, 0, 100) : 0;
@@ -23,8 +27,8 @@ export function InfoBanner({ visible, channel, catchup, status, favorite, epg, n
   return (
     <div className={`tv-banner ${visible ? 'is-visible' : ''}`}>
       <div className="tv-banner__channel">
-        <span className="tv-banner__num">{channel.number}</span>
-        <ChannelLogo name={channel.display_name} url={channel.icon_url} size={72} />
+        {/* keyed: a logo that failed once must not stay a text fallback for the next channel */}
+        <ChannelLogo key={channel.uid} name={channel.display_name} url={channel.icon_url} size={88} />
         <div className="tv-banner__name">{channel.display_name}</div>
       </div>
 
@@ -32,14 +36,16 @@ export function InfoBanner({ visible, channel, catchup, status, favorite, epg, n
         {catchup ? (
           <>
             <div className="tv-banner__title">
-              <span className="tv-badge tv-badge--catchup">Catchup</span> {catchup.title}
+              <span className="tv-badge tv-badge--icon">
+                <CatchupIcon />
+              </span>
+              {catchup.title}
             </div>
             <div className="tv-banner__meta">{catchup.start_time_local ?? ''}</div>
           </>
         ) : (
           <>
             <div className="tv-banner__title">
-              {status !== 'error' && <span className="tv-badge tv-badge--live">Live</span>}
               {cur ? cur.program.title : 'Keine Programminformation'}
               {favorite && <span className="tv-row__fav"> ★</span>}
             </div>

@@ -7,6 +7,7 @@ import { useRemote } from '../remote';
 import { clamp, fmtRange, fmtTime } from '../format';
 import type { TimedProgram, TvEpg } from '../data';
 import type { TvChannel } from '../types';
+import { CatchupIcon } from './CatchupIcon';
 
 /** rem per minute, visible minutes, visible rows: 96 rem of grid = 3 h 12 min. */
 const PPM = 0.5;
@@ -167,7 +168,7 @@ export function Guide({
         <div className="tv-guide__details">
           {row && (
             <div className="tv-guide__chan">
-              <span className="tv-row__num">{row.number}</span> {row.display_name}
+              {row.display_name}
               {favorites.includes(row.uid) && <span className="tv-row__fav"> ★</span>}
             </div>
           )}
@@ -177,8 +178,11 @@ export function Guide({
               <div className="tv-guide__meta">
                 {fmtRange(sel.start, sel.end)}
                 {sel.program.category ? ` · ${sel.program.category}` : ''}
-                {sel.start <= now && now < sel.end && <span className="tv-badge tv-badge--live">Live</span>}
-                {catchupOk && <span className="tv-badge tv-badge--catchup">Catchup</span>}
+                {catchupOk && (
+                  <span className="tv-badge tv-badge--icon">
+                    <CatchupIcon />
+                  </span>
+                )}
               </div>
               {sel.program.subtitle && <div className="tv-guide__sub">{sel.program.subtitle}</div>}
               <p className="tv-guide__desc">{sel.program.description || sel.program.plot || ''}</p>
@@ -214,8 +218,7 @@ export function Guide({
           return (
             <div key={c.uid} className={`tv-grow ${idx === chIdx ? 'is-selected' : ''}`}>
               <div className="tv-grow__chan">
-                <span className="tv-row__num">{c.number}</span>
-                <ChannelLogo name={c.display_name} url={c.icon_url} size={40} />
+                <ChannelLogo name={c.display_name} url={c.icon_url} size={44} />
                 <span className="tv-grow__name">{c.display_name}</span>
               </div>
               <div className="tv-guide__viewport">
@@ -248,7 +251,12 @@ export function Guide({
                             }}
                           >
                             <span className="tv-cell__title">{p.program.title}</span>
-                            <span className="tv-cell__time">{fmtTime(p.start)}</span>
+                            <span className="tv-cell__time">
+                              {fmtTime(p.start)}
+                              {p.end <= now && isCatchupEligible(p.program, c, new Date(now)) && (
+                                <CatchupIcon size="1.2rem" />
+                              )}
+                            </span>
                           </div>
                         );
                       })
@@ -264,13 +272,7 @@ export function Guide({
         )}
       </div>
 
-      <div className="tv-hints tv-hints--guide">
-        <span><b>OK</b> Abspielen</span>
-        <span><b>◀ ▶</b> Zeit</span>
-        <span><b>▲ ▼</b> Kanal</span>
-        <span><b>OK lang</b> Favorit</span>
-        <span><b>Zurück</b> Schließen</span>
-      </div>
+      <div className="tv-guide__fill" />
     </div>
   );
 }

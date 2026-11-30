@@ -120,6 +120,8 @@ export default function TvApp() {
 
   const currentUid = useRef<string | null>(null);
   currentUid.current = playback.state.channel?.uid ?? null;
+  const stateRef = useRef(playback.state);
+  stateRef.current = playback.state;
   const { playChannel } = playback;
   const { markWatched } = prefs;
   const { request: requestEpg } = epg;
@@ -136,12 +138,27 @@ export default function TvApp() {
     [playChannel, markWatched, requestEpg, showBanner]
   );
 
+  /** Channel chosen from the list, the guide or by number. The channel already on screen is not restarted. */
+  const select = useCallback(
+    (channel: TvChannel) => {
+      const st = stateRef.current;
+      if (st.channel?.uid === channel.uid && !st.catchup && st.status !== 'error') {
+        setPending(null);
+        showBanner();
+        return;
+      }
+      play(channel);
+    },
+    [play, showBanner]
+  );
+
   const zap = useCallback(
     (delta: number) => {
       if (!zapList.length) return;
       const from = pending ?? current;
       const i = from ? zapList.findIndex((c) => c.uid === from.uid) : -1;
       const target = zapList[(i + delta + zapList.length * 2) % zapList.length];
+      if (target.uid === from?.uid) return showBanner();
       setPending(target);
       requestEpg(target);
       showBanner();
@@ -193,10 +210,10 @@ export default function TvApp() {
     const target = lookupNumber(digits);
     setLayer('none');
     setDigits('');
-    if (target) play(target);
+    if (target) select(target);
     else if (digits) showToast(`Kanal ${digits} nicht gefunden`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [digits, channels, play, showToast]);
+  }, [digits, channels, select, showToast]);
 
   // ------------------------------------------------------- the TV layer
 
@@ -213,7 +230,7 @@ export default function TvApp() {
           return true;
         case 'ok':
           if (playback.state.status === 'error') playback.retry();
-          else setLayer('panel');
+          else showBanner();
           return true;
         case 'left':
           setLayer('panel');
@@ -324,7 +341,6 @@ export default function TvApp() {
         visible={bannerOn && layer === 'none'}
         channel={shown}
         catchup={pending ? null : playback.state.catchup}
-        status={playback.state.status}
         favorite={!!shown && prefs.favorites.includes(shown.uid)}
         epg={epg}
         now={now}
@@ -341,7 +357,7 @@ export default function TvApp() {
           onPlay={(channel, gid) => {
             setGroupId(gid);
             closeLayer();
-            play(channel);
+            select(channel);
           }}
           onToggleFavorite={toggleFavorite}
           onGuide={() => setLayer('guide')}
@@ -359,7 +375,7 @@ export default function TvApp() {
           backend={backend}
           onPlayLive={(channel) => {
             closeLayer();
-            play(channel);
+            select(channel);
           }}
           onPlayCatchup={(channel, program) => {
             closeLayer();
