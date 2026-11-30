@@ -113,3 +113,31 @@ export function normalizeProgramFields(p: Program): void {
   p.ultimate_epg_id = cleanText(p.ultimate_epg_id) || undefined;
   p.epg_event_id = cleanText(p.epg_event_id) || undefined;
 }
+
+const AUDIO_LABELS: Record<number, string> = { 1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1' };
+
+function codes(v: unknown): string[] {
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,;/]/) : [];
+  return list
+    .map((x) => String(x).trim())
+    .filter((x) => x && x.toLowerCase() !== 'und' && x.toLowerCase() !== 'zxx')
+    .map((x) => x.toUpperCase());
+}
+
+/**
+ * Short technical labels for a programme, e.g. ["Stereo", "UT: DE"]. Only what is
+ * informative: the colour attribute is the default and is only mentioned for
+ * black-and-white material; unknown language codes ("und") are dropped.
+ */
+export function techLabels(p: Program): string[] {
+  const out: string[] = [];
+  const n = Number(p.audio_channels);
+  if (Number.isInteger(n) && n > 0) out.push(AUDIO_LABELS[n] ?? `${n} Kanäle`);
+  const audio = codes(p.audio_languages);
+  if (audio.length > 1) out.push(`Ton: ${audio.join('/')}`);
+  const subs = codes(p.subtitle_languages);
+  if (subs.length) out.push(`UT: ${subs.join('/')}`);
+  const color = String(p.video_color ?? '').toLowerCase();
+  if (color && color !== 'color' && color !== 'colour') out.push(/bw|black|white|mono/.test(color) ? 'S/W' : color);
+  return out;
+}

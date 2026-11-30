@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ChannelLogo } from '@/components/epg/ChannelLogo';
+import type { Program } from '@/lib/types';
+import type { EPGService } from '@/services/epgService';
 import { useRemote } from '../remote';
 import { clamp, fmtTime } from '../format';
 import type { TvEpg } from '../data';
 import type { TvChannel, TvGroup } from '../types';
+import { ChannelEpg } from './ChannelEpg';
 
 const VISIBLE = 9;
 
 interface Props {
+  service: EPGService;
   groups: TvGroup[];
   initialGroupId: string;
   currentUid: string | null;
@@ -15,6 +19,8 @@ interface Props {
   epg: TvEpg;
   now: number;
   onPlay(channel: TvChannel, groupId: string): void;
+  onPlayCatchup(channel: TvChannel, program: Program): void;
+  onNotice(message: string): void;
   onToggleFavorite(channel: TvChannel): void;
   onGuide(): void;
   onClose(): void;
@@ -22,10 +28,12 @@ interface Props {
 
 /**
  * Channel list (TiviMate style). It opens with the channels only; Left once more
- * slides the groups in, Right goes back to the channels, and Right on the
- * channels opens the programme guide.
+ * slides the groups in, Right goes back to the channels. Right on the channels
+ * shows the programme of the selected channel next to the list (as in the web
+ * interface); the full guide stays on the Guide key.
  */
 export function ChannelPanel({
+  service,
   groups,
   initialGroupId,
   currentUid,
@@ -33,6 +41,8 @@ export function ChannelPanel({
   epg,
   now,
   onPlay,
+  onPlayCatchup,
+  onNotice,
   onToggleFavorite,
   onGuide,
   onClose,
@@ -43,6 +53,7 @@ export function ChannelPanel({
     return Math.max(0, g?.channels.findIndex((c) => c.uid === currentUid) ?? 0);
   });
   const [showGroups, setShowGroups] = useState(false);
+  const [showEpg, setShowEpg] = useState(false);
 
   const group = groups[clamp(gIdx, 0, groups.length - 1)];
   const channels = group?.channels ?? [];
@@ -68,7 +79,7 @@ export function ChannelPanel({
         break;
       case 'right':
         if (showGroups) setShowGroups(false);
-        else onGuide();
+        else if (channels[sel]) setShowEpg(true);
         break;
       case 'up':
         if (showGroups) {
@@ -104,7 +115,11 @@ export function ChannelPanel({
   });
 
   return (
-    <div className={`tv-panel ${showGroups ? 'has-groups' : ''}`} role="dialog" aria-label="Senderliste">
+    <div
+      className={`tv-panel ${showGroups ? 'has-groups' : ''} ${showEpg ? 'has-epg' : ''}`}
+      role="dialog"
+      aria-label="Senderliste"
+    >
       {showGroups && (
         <div className="tv-panel__groups is-active">
           {groups.map((g, i) => (
@@ -116,7 +131,7 @@ export function ChannelPanel({
         </div>
       )}
 
-      <div className={`tv-panel__list ${showGroups ? '' : 'is-active'}`}>
+      <div className={`tv-panel__list ${showGroups || showEpg ? '' : 'is-active'}`}>
         <div className="tv-panel__title">
           {group?.label} <small>{sel + 1} / {channels.length}</small>
         </div>
@@ -147,6 +162,19 @@ export function ChannelPanel({
         })}
         {channels.length === 0 && <div className="tv-empty">Keine Kanäle in dieser Gruppe</div>}
       </div>
+
+      {showEpg && channels[sel] && (
+        <ChannelEpg
+          key={channels[sel].uid}
+          service={service}
+          channel={channels[sel]}
+          now={now}
+          onPlayLive={() => onPlay(channels[sel], group.id)}
+          onPlayCatchup={(program) => onPlayCatchup(channels[sel], program)}
+          onNotice={onNotice}
+          onBack={() => setShowEpg(false)}
+        />
+      )}
     </div>
   );
 }

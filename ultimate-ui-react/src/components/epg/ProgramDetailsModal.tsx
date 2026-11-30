@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import type { Program } from '@/lib/types';
 import { Modal } from '@/components/ui/Modal';
 import { FskBadge } from '@/components/ui/TimeBadge';
+import { techLabels } from '@/lib/programMeta';
 
 export function ProgramDetailsModal({
   program,
@@ -68,6 +69,9 @@ export function ProgramDetailsModal({
                 {program.episode_formatted && (
                   <span className="program-episode">{program.episode_formatted}</span>
                 )}
+                {techLabels(program).map((t) => (
+                  <span key={t} className="program-category">{t}</span>
+                ))}
               </div>
             </div>
           </div>

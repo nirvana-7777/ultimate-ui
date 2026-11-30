@@ -290,6 +290,7 @@ export default function TvApp() {
           },
         ]
       : []),
+    { label: 'Programmführer', action: () => setLayer('guide') },
     { label: 'Kanalliste neu laden', action: catalog.reload },
     ...(backend.native
       ? [
@@ -348,6 +349,7 @@ export default function TvApp() {
 
       {layer === 'panel' && (
         <ChannelPanel
+          service={service}
           groups={groups}
           initialGroupId={groupId}
           currentUid={current?.uid ?? null}
@@ -359,6 +361,13 @@ export default function TvApp() {
             closeLayer();
             select(channel);
           }}
+          onPlayCatchup={(channel, program) => {
+            closeLayer();
+            prefs.markWatched(channel.uid);
+            void playback.playCatchup(channel, program);
+            showBanner();
+          }}
+          onNotice={showToast}
           onToggleFavorite={toggleFavorite}
           onGuide={() => setLayer('guide')}
           onClose={closeLayer}

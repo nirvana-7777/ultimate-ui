@@ -191,7 +191,7 @@ const computeWindow = () => {
   return { from, to: from + WINDOW_LENGTH };
 };
 
-function toTimed(programs: Program[]): TimedProgram[] {
+export function toTimed(programs: Program[]): TimedProgram[] {
   const out: TimedProgram[] = [];
   for (const program of programs) {
     const s = parseProgramTime(program.start_time)?.getTime();

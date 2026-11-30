@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChannelLogo } from '@/components/epg/ChannelLogo';
 import { isCatchupEligible } from '@/lib/catchup';
+import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
 import type { TvBackend } from '../backend';
 import { useRemote } from '../remote';
@@ -178,6 +179,7 @@ export function Guide({
               <div className="tv-guide__meta">
                 {fmtRange(sel.start, sel.end)}
                 {sel.program.category ? ` · ${sel.program.category}` : ''}
+                {techLabels(sel.program).map((t) => ` · ${t}`)}
                 {catchupOk && (
                   <span className="tv-badge tv-badge--icon">
                     <CatchupIcon />

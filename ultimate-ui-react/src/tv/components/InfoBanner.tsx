@@ -1,9 +1,18 @@
-import { ChannelLogo } from '@/components/epg/ChannelLogo';
+import { useState } from 'react';
 import type { Program } from '@/lib/types';
 import { clamp, fmtMinutes, fmtRange, fmtTime } from '../format';
 import type { TvEpg } from '../data';
 import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
+
+/** Logo on its own (no tile, no extra name); only a channel without a usable logo shows its name. */
+function BannerLogo({ channel }: { channel: TvChannel }) {
+  const [failed, setFailed] = useState(false);
+  if (channel.icon_url && !failed) {
+    return <img className="tv-banner__logo" src={channel.icon_url} alt={channel.display_name} onError={() => setFailed(true)} />;
+  }
+  return <div className="tv-banner__name">{channel.display_name}</div>;
+}
 
 interface Props {
   visible: boolean;
@@ -28,8 +37,7 @@ export function InfoBanner({ visible, channel, catchup, favorite, epg, now }: Pr
     <div className={`tv-banner ${visible ? 'is-visible' : ''}`}>
       <div className="tv-banner__channel">
         {/* keyed: a logo that failed once must not stay a text fallback for the next channel */}
-        <ChannelLogo key={channel.uid} name={channel.display_name} url={channel.icon_url} size={88} />
-        <div className="tv-banner__name">{channel.display_name}</div>
+        <BannerLogo key={channel.uid} channel={channel} />
       </div>
 
       <div className="tv-banner__body">

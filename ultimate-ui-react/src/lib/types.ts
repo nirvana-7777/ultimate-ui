@@ -64,6 +64,11 @@ export interface Program {
   producers?: string | string[];
   writers?: string | string[];
   country?: string;
+  /** Technical attributes from WebEPG (only the informative ones are shown, see techLabels). */
+  audio_channels?: number | string | null;
+  audio_languages?: string[] | string | null;
+  subtitle_languages?: string[] | string | null;
+  video_color?: string | null;
   ultimate_epg_id?: string | number;
   /** Provider's own event id (e.g. "pro7_sd_0334511e"). The one timers need (create/update/delete). */
   epg_event_id?: string;
