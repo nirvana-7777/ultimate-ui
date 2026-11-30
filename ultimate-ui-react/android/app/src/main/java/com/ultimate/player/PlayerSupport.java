@@ -1,12 +1,22 @@
 package com.ultimate.player;
 
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.common.Format;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DecoderReuseEvaluation;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import org.json.JSONObject;
@@ -38,6 +48,58 @@ final class PlayerSupport {
     }
 
     private PlayerSupport() {
+    }
+
+    /**
+     * Player for live TV. Decoding is done by MediaCodec, i.e. the device's hardware
+     * decoders (no software extension renderers are linked, so there is nothing else
+     * to fall back to). Decoder fallback lets ExoPlayer try the next decoder when the
+     * preferred one fails to initialise, instead of failing the channel. Smaller
+     * buffers than the 50 s default: a live stream gains nothing from them, they only
+     * cost memory on weak boxes, and a low start threshold makes zapping quicker.
+     */
+    static ExoPlayer.Builder playerBuilder(Context context) {
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setEnableDecoderFallback(true);
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 30_000, 1_500, 3_000)
+                .build();
+        return new ExoPlayer.Builder(context, renderers).setLoadControl(loadControl);
+    }
+
+    /** Remembers which decoder runs, so "hardware or software?" can be answered on a real device. */
+    static final class PlaybackProbe implements AnalyticsListener {
+        volatile String decoder = "";
+        volatile String codec = "";
+        volatile int width;
+        volatile int height;
+        volatile long dropped;
+
+        boolean isHardware() {
+            String n = decoder.toLowerCase(Locale.ROOT);
+            return !n.isEmpty() && !n.startsWith("omx.google.") && !n.startsWith("c2.android.")
+                    && !n.startsWith("c2.google.") && !n.contains(".sw.");
+        }
+
+        @Override
+        public void onVideoDecoderInitialized(@NonNull EventTime eventTime, @NonNull String decoderName,
+                                              long initializedTimestampMs, long initializationDurationMs) {
+            decoder = decoderName;
+            dropped = 0;
+            android.util.Log.i("UltimatePlayer", "video decoder " + decoderName + " hardware=" + isHardware());
+        }
+
+        @Override
+        public void onVideoInputFormatChanged(@NonNull EventTime eventTime, @NonNull Format format,
+                                              @Nullable DecoderReuseEvaluation reuse) {
+            codec = format.sampleMimeType == null ? "" : format.sampleMimeType;
+            width = format.width;
+            height = format.height;
+        }
+
+        @Override
+        public void onDroppedVideoFrames(@NonNull EventTime eventTime, int droppedFrames, long elapsedMs) {
+            dropped += droppedFrames;
+        }
     }
 
     static DefaultMediaSourceFactory mediaSourceFactory(JSONObject request) {

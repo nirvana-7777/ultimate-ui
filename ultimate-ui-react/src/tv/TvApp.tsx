@@ -3,6 +3,7 @@ import { getConfig } from '@/lib/api';
 import { clearServerUrl } from '@/lib/platform';
 import { EPGService } from '@/services/epgService';
 import { createBackend } from './backend';
+import { clearCatalog } from './catalogCache';
 import {
   useClock,
   useTvCatalog,
@@ -76,10 +77,10 @@ export default function TvApp() {
     };
   }, [backend]);
 
-  const showToast = useCallback((message: string) => {
+  const showToast = useCallback((message: string, ms = TOAST_MS) => {
     setToast(message);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), TOAST_MS);
+    toastTimer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
 
   const showBanner = useCallback(() => {
@@ -292,6 +293,15 @@ export default function TvApp() {
       : []),
     { label: 'Programmführer', action: () => setLayer('guide') },
     { label: 'Kanalliste neu laden', action: catalog.reload },
+    {
+      label: 'Wiedergabe-Info',
+      action: () => {
+        backend
+          .info()
+          .then((text) => showToast(text, 8000))
+          .catch(() => showToast('Wiedergabe-Info nicht verfügbar'));
+      },
+    },
     ...(backend.native
       ? [
           {
@@ -299,6 +309,7 @@ export default function TvApp() {
             action: () => {
               void backend.stop();
               clearServerUrl();
+              clearCatalog();
               window.location.reload();
             },
           },

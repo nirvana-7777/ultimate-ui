@@ -34,6 +34,8 @@ export interface TvBackend {
   onKey(cb: (key: string) => void): () => void;
   setRemoteMode(enabled: boolean): Promise<void>;
   exit(): Promise<void>;
+  /** One line about the running stream's decoder, for the menu. */
+  info(): Promise<string>;
 }
 
 /** Turns a Capacitor listener promise into a synchronous unsubscribe function. */
@@ -73,6 +75,12 @@ function nativeBackend(): TvBackend {
     onKey: (cb) => subscribe(() => plugin.addListener('tvKey', (d) => cb(d.key))),
     setRemoteMode: (enabled) => plugin.setRemoteMode({ enabled }),
     exit: () => plugin.exitApp(),
+    info: async () => {
+      const i = await plugin.playbackInfo();
+      if (!i.decoder) return 'Noch kein Video gestartet';
+      const size = i.width && i.height ? ` · ${i.width}×${i.height}` : '';
+      return `${i.hardware ? 'Hardware' : 'SOFTWARE'}-Decoder: ${i.decoder}${size} · ${i.codec.replace('video/', '')} · ${i.droppedFrames} Frames verworfen`;
+    },
   };
 }
 
@@ -100,6 +108,7 @@ function stubBackend(): TvBackend {
     onKey: () => () => undefined,
     setRemoteMode: async () => undefined,
     exit: async () => console.info('[tv] stub exit'),
+    info: async () => 'Keine native Wiedergabe (Browser)',
   };
 }
 

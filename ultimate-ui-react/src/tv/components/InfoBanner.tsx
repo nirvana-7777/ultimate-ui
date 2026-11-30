@@ -4,12 +4,24 @@ import { clamp, fmtMinutes, fmtRange, fmtTime } from '../format';
 import type { TvEpg } from '../data';
 import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
+import { TvImage } from './TvImage';
+
+/** Must match .tv-banner__logo max-width in tv.css. */
+const LOGO_WIDTH_REM = 18;
 
 /** Logo on its own (no tile, no extra name); only a channel without a usable logo shows its name. */
 function BannerLogo({ channel }: { channel: TvChannel }) {
   const [failed, setFailed] = useState(false);
   if (channel.icon_url && !failed) {
-    return <img className="tv-banner__logo" src={channel.icon_url} alt={channel.display_name} onError={() => setFailed(true)} />;
+    return (
+      <TvImage
+        url={channel.icon_url}
+        widthRem={LOGO_WIDTH_REM}
+        className="tv-banner__logo"
+        alt={channel.display_name}
+        onFail={() => setFailed(true)}
+      />
+    );
   }
   return <div className="tv-banner__name">{channel.display_name}</div>;
 }

@@ -55,6 +55,11 @@ export class EPGService {
     }
   }
 
+  /** Registers channels that did not come from loadProviderChannels (the TV start-up cache). */
+  primeChannels(channels: Channel[]): void {
+    for (const c of channels) this.channelMap.set(String(c.id), c);
+  }
+
   /** Throws on network/HTTP/backend errors. Empty list = "provider has no channels". */
   async loadProviderChannels(providerId: string): Promise<Channel[]> {
     const data = await api.get<any>(`/api/mapping/channels/${providerId}`);

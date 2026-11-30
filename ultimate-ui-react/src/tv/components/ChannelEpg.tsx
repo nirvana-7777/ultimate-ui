@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isCatchupEligible } from '@/lib/catchup';
 import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
@@ -8,13 +8,18 @@ import { clamp, fmtMinutes, fmtRange, fmtTime } from '../format';
 import { useRemote } from '../remote';
 import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
+import { TvImage } from './TvImage';
+
+/** Must match .tv-details__pic width in tv.css. */
+const PIC_WIDTH_REM = 44;
+const PIC_DELAY_MS = 250;
 
 const DAY_MS = 86_400_000;
 const MAX_AHEAD_DAYS = 14;
 const MAX_BACK_DAYS = 7;
 /** Rows drawn around the selection (the column clips the rest). */
-const ROWS_BEFORE = 2;
-const ROWS_AFTER = 9;
+const ROWS_BEFORE = 3;
+const ROWS_AFTER = 11;
 const PAGE = 6;
 
 const startOfDay = (ms: number, offset = 0) => {
@@ -189,65 +194,129 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   const shown = idx < 0 ? [] : programs.slice(first, first + ROWS_BEFORE + ROWS_AFTER);
 
   return (
-    <div className="tv-cepg" role="region" aria-label={`Programm ${channel.display_name}`}>
-      <div className="tv-cepg__title">{channel.display_name}</div>
+    <>
+      <div className="tv-cepg" role="region" aria-label={`Programm ${channel.display_name}`}>
+        <div className="tv-cepg__title">{channel.display_name}</div>
 
-      {loading && <div className="tv-empty">Programm wird geladen …</div>}
-      {failed && <div className="tv-empty">Programm konnte nicht geladen werden</div>}
-      {!loading && !failed && programs.length === 0 && <div className="tv-empty">Keine Programminformation</div>}
+        {loading && <div className="tv-empty">Programm wird geladen …</div>}
+        {failed && <div className="tv-empty">Programm konnte nicht geladen werden</div>}
+        {!loading && !failed && programs.length === 0 && <div className="tv-empty">Keine Programminformation</div>}
 
-      <div className="tv-cepg__list">
-        {shown.map((p, i) => {
-          const prev = i === 0 ? null : shown[i - 1];
-          const newDay = !prev || startOfDay(prev.start).getTime() !== startOfDay(p.start).getTime();
-          const live = p.start <= now && now < p.end;
-          const past = p.end <= now;
-          const selected = p.start === selStart;
-          const catchupOk = past && isCatchupEligible(p.program, channel, new Date(now));
-          const tech = selected ? techLabels(p.program) : [];
-          const pr = p.program;
-          const facts = [pr.category, pr.year, pr.country].filter(Boolean).join(' · ');
-          return (
-            <div key={`${p.start}-${pr.title}`}>
-              {newDay && <div className="tv-cepg__day">{dayLabel(p.start, now)}</div>}
-              <div className={`tv-prog ${selected ? 'is-selected' : ''} ${past ? 'is-past' : ''} ${live ? 'is-live' : ''}`}>
-                <div className="tv-prog__head">
-                  <span className="tv-prog__time">{fmtTime(p.start)}</span>
-                  <span className="tv-prog__title">{pr.title}</span>
-                  {live && <span className="tv-badge tv-badge--live">Live</span>}
-                  {catchupOk && (
-                    <span className="tv-badge tv-badge--icon">
-                      <CatchupIcon size="1.4rem" />
-                    </span>
+        <div className="tv-cepg__list">
+          {shown.map((p, i) => {
+            const prev = i === 0 ? null : shown[i - 1];
+            const newDay = !prev || startOfDay(prev.start).getTime() !== startOfDay(p.start).getTime();
+            const live = p.start <= now && now < p.end;
+            const past = p.end <= now;
+            const catchupOk = past && isCatchupEligible(p.program, channel, new Date(now));
+            return (
+              <div key={`${p.start}-${p.program.title}`}>
+                {newDay && <div className="tv-cepg__day">{dayLabel(p.start, now)}</div>}
+                <div
+                  className={`tv-prog ${p.start === selStart ? 'is-selected' : ''} ${past ? 'is-past' : ''} ${live ? 'is-live' : ''}`}
+                >
+                  <div className="tv-prog__head">
+                    <span className="tv-prog__time">{fmtTime(p.start)}</span>
+                    <span className="tv-prog__title">{p.program.title}</span>
+                    {live && <span className="tv-badge tv-badge--live">Live</span>}
+                    {catchupOk && (
+                      <span className="tv-badge tv-badge--icon">
+                        <CatchupIcon size="1.4rem" />
+                      </span>
+                    )}
+                  </div>
+                  {live && (
+                    <div className="tv-bar">
+                      <div
+                        className="tv-bar__fill"
+                        style={{ width: `${clamp(((now - p.start) / (p.end - p.start)) * 100, 0, 100)}%` }}
+                      />
+                    </div>
                   )}
                 </div>
-                {live && (
-                  <div className="tv-bar">
-                    <div className="tv-bar__fill" style={{ width: `${clamp(((now - p.start) / (p.end - p.start)) * 100, 0, 100)}%` }} />
-                  </div>
-                )}
-                {selected && (
-                  <div className="tv-prog__more">
-                    <div className="tv-prog__meta">
-                      {fmtRange(p.start, p.end)} · {fmtMinutes(p.end - p.start)}
-                      {facts ? ` · ${facts}` : ''}
-                      {pr.rating ? ` · ${pr.rating}` : ''}
-                      {pr.episode_formatted ? ` · ${pr.episode_formatted}` : ''}
-                      {tech.map((t) => (
-                        <span key={t} className="tv-tag">
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                    {pr.subtitle && <div className="tv-prog__sub">{pr.subtitle}</div>}
-                    {pr.description && <p className="tv-prog__desc">{pr.description}</p>}
-                  </div>
-                )}
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
+
+      <ProgramDetails item={sel} channel={channel} now={now} />
+    </>
+  );
+}
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = window.setTimeout(() => setV(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+const castText = (p: Program): string => {
+  const people = p.credits?.actors;
+  if (people && people.length) {
+    return people
+      .slice(0, 6)
+      .map((a) => (a.character_name ? `${a.name} (${a.character_name})` : a.name))
+      .join(', ');
+  }
+  return typeof p.actors === 'string' ? p.actors : '';
+};
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return children ? (
+    <div className="tv-details__fact">
+      <span>{label}</span> {children}
     </div>
+  ) : null;
+}
+
+/** Right-hand column: preview picture and everything known about the selected programme. */
+function ProgramDetails({ item, channel, now }: { item: TimedProgram | null; channel: TvChannel; now: number }) {
+  // The picture follows the selection a moment later, so holding Down does not fetch one per row.
+  const picUrl = useDebounced(item?.program.image_url || item?.program.icon_url || '', PIC_DELAY_MS);
+  if (!item) return <aside className="tv-details" />;
+  const pr = item.program;
+  const live = item.start <= now && now < item.end;
+  const past = item.end <= now;
+  const catchupOk = past && isCatchupEligible(pr, channel, new Date(now));
+  const tags = [pr.category, pr.year, pr.country, pr.rating, pr.episode_formatted, ...techLabels(pr)].filter(Boolean);
+  const cast = castText(pr);
+  const hint = live
+    ? 'OK: Jetzt ansehen'
+    : catchupOk
+    ? 'OK: Aus dem Archiv abspielen'
+    : past
+    ? 'Kein Archiv für diese Sendung'
+    : 'Noch nicht gestartet';
+
+  return (
+    <aside className="tv-details">
+      {picUrl && (
+        <div className="tv-details__pic">
+          <TvImage key={picUrl} url={picUrl} widthRem={PIC_WIDTH_REM} alt="" />
+        </div>
+      )}
+      <h2 className="tv-details__title">{pr.title}</h2>
+      {pr.subtitle && <div className="tv-details__sub">{pr.subtitle}</div>}
+      <div className="tv-details__meta">
+        {fmtRange(item.start, item.end)} · {fmtMinutes(item.end - item.start)}
+      </div>
+      {tags.length > 0 && (
+        <div className="tv-details__tags">
+          {tags.map((t) => (
+            <span key={String(t)} className="tv-tag">
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
+      {pr.description && <p className="tv-details__desc">{pr.description}</p>}
+      <Fact label="Regie">{typeof pr.directors === 'string' ? pr.directors : ''}</Fact>
+      <Fact label="Besetzung">{cast}</Fact>
+      <div className="tv-details__hint">{hint}</div>
+    </aside>
   );
 }

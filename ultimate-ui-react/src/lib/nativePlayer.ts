@@ -21,6 +21,15 @@ export interface EmbeddedStateEvent {
   message?: string;
 }
 
+export interface PlaybackInfo {
+  decoder: string;
+  hardware: boolean;
+  codec: string;
+  width: number;
+  height: number;
+  droppedFrames: number;
+}
+
 export interface EmbeddedLayout {
   fullscreen: boolean;
   /** Pixels (not CSS px). Ignored when fullscreen. */
@@ -40,6 +49,8 @@ export interface NativePlayerPlugin {
   deviceInfo(): Promise<{ tv: boolean }>;
   setRemoteMode(options: { enabled: boolean }): Promise<void>;
   exitApp(): Promise<void>;
+  /** Decoder in use (hardware or software), codec, size and dropped frames of the running stream. */
+  playbackInfo(): Promise<PlaybackInfo>;
   embeddedPlay(options: PlayOptions): Promise<void>;
   embeddedStop(): Promise<void>;
   embeddedLayout(options: EmbeddedLayout): Promise<void>;

@@ -42,6 +42,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   setRemoteMode({enabled})                        forward remote keys + Back to JS (event "tvKey")
  *   embeddedPlay(request) / embeddedStop()          ExoPlayer in a view BEHIND the transparent WebView
  *   embeddedLayout({fullscreen, x, y, width, height})   video full screen or in a rectangle (pixels)
+ *   playbackInfo()                                  {decoder, hardware, codec, width, height, droppedFrames}
  *   exitApp()
  *   events: "embeddedState" {state: buffering|playing|ended|error|stopped, message?}, "tvKey" {key}
  */
@@ -52,6 +53,7 @@ public class NativePlayerPlugin extends Plugin {
     private FrameLayout embeddedContainer;
     private PlayerView embeddedView;
     private ExoPlayer embedded;
+    private final PlayerSupport.PlaybackProbe probe = new PlayerSupport.PlaybackProbe();
     /** Something was playing when the app went to the background: rejoin on resume. */
     private boolean resumeEmbedded;
 
@@ -158,7 +160,8 @@ public class NativePlayerPlugin extends Plugin {
         webView.setBackgroundColor(Color.TRANSPARENT);
         webView.requestFocus(View.FOCUS_DOWN);
 
-        embedded = new ExoPlayer.Builder(activity).build();
+        embedded = PlayerSupport.playerBuilder(activity).build();
+        embedded.addAnalyticsListener(probe);
         embedded.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {
@@ -195,6 +198,19 @@ public class NativePlayerPlugin extends Plugin {
                 call.reject("Wiedergabe konnte nicht gestartet werden: " + e.getMessage(), e);
             }
         });
+    }
+
+    /** Which decoder is in use right now (TV menu \"Wiedergabe-Info\"). */
+    @PluginMethod
+    public void playbackInfo(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("decoder", probe.decoder);
+        result.put("hardware", probe.isHardware());
+        result.put("codec", probe.codec);
+        result.put("width", probe.width);
+        result.put("height", probe.height);
+        result.put("droppedFrames", probe.dropped);
+        call.resolve(result);
     }
 
     @PluginMethod

@@ -158,7 +158,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void initPlayer() {
         if (player != null) return;
 
-        player = new ExoPlayer.Builder(this)
+        player = PlayerSupport.playerBuilder(this)
                 .setMediaSourceFactory(PlayerSupport.mediaSourceFactory(request))
                 .build();
         player.addListener(new Player.Listener() {

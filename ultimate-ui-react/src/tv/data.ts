@@ -5,6 +5,7 @@ import type { DrmInfo } from '@/lib/drm';
 import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
+import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
 import type { TvChannel } from './types';
 
 // ------------------------------------------------------------------ clock
@@ -39,19 +40,30 @@ export function assignNumbers(list: TvChannel[]): TvChannel[] {
   return list.map((c, i) => ({ ...c, number: usable ? raw[i] : i + 1 }));
 }
 
-/** Providers and all their channels, loaded once at start. */
+/**
+ * Providers and all their channels. The list of the last start is shown at once
+ * (and registered with the service); the fresh list is loaded in the background and
+ * only replaces it when something changed. Without a cache the first start waits.
+ */
 export function useTvCatalog(service: EPGService) {
   const [state, setState] = useState<{
     loading: boolean;
     error: string | null;
     providers: TvProvider[];
     channels: TvChannel[];
-  }>({ loading: true, error: null, providers: [], channels: [] });
+  }>(() => {
+    const cached = readCatalog();
+    if (!cached) return { loading: true, error: null, providers: [], channels: [] };
+    service.primeChannels(cached.channels);
+    return { loading: false, error: null, providers: cached.providers, channels: cached.channels };
+  });
   const [attempt, setAttempt] = useState(0);
+  const signature = useRef(catalogSignature(state.channels));
 
   useEffect(() => {
     let cancelled = false;
-    setState((s) => ({ ...s, loading: true, error: null }));
+    // Only a start without any channels shows the loading screen.
+    setState((s) => (s.channels.length === 0 ? { ...s, loading: true, error: null } : s));
     (async () => {
       const raw = await service.loadProviders();
       const providers: TvProvider[] = raw
@@ -73,24 +85,42 @@ export function useTvCatalog(service: EPGService) {
         )
       );
       const failed = results.length > 0 && results.every((r) => r.status === 'rejected');
-      setState({
-        loading: false,
-        providers,
-        channels,
-        error: failed
-          ? 'Kanäle konnten nicht geladen werden'
-          : channels.length === 0
-          ? 'Keine Kanäle gefunden. Provider in der Web-Oberfläche einrichten.'
-          : null,
-      });
+
+      // A failed refresh keeps what is on screen (offline start, server restarting).
+      if (channels.length === 0 || failed) {
+        setState((s) =>
+          s.channels.length > 0
+            ? { ...s, loading: false, error: null }
+            : {
+                loading: false,
+                providers,
+                channels: [],
+                error: failed ? 'Kanäle konnten nicht geladen werden' : 'Keine Kanäle gefunden. Provider in der Web-Oberfläche einrichten.',
+              }
+        );
+        return;
+      }
+
+      const sig = catalogSignature(channels);
+      writeCatalog({ providers, channels });
+      if (sig === signature.current) {
+        setState((s) => (s.loading || s.error ? { ...s, loading: false, error: null } : s));
+        return;
+      }
+      signature.current = sig;
+      setState({ loading: false, error: null, providers, channels });
     })().catch((e) => {
-      if (!cancelled)
-        setState({
-          loading: false,
-          providers: [],
-          channels: [],
-          error: e instanceof Error && e.message ? e.message : 'Kanäle konnten nicht geladen werden',
-        });
+      if (cancelled) return;
+      setState((s) =>
+        s.channels.length > 0
+          ? { ...s, loading: false, error: null }
+          : {
+              loading: false,
+              providers: [],
+              channels: [],
+              error: e instanceof Error && e.message ? e.message : 'Kanäle konnten nicht geladen werden',
+            }
+      );
     });
     return () => {
       cancelled = true;
