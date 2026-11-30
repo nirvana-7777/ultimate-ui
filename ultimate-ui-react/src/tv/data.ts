@@ -1,0 +1,381 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import type { EPGService } from '@/services/epgService';
+import type { Program } from '@/lib/types';
+import type { DrmInfo } from '@/lib/drm';
+import { parseProgramTime } from '@/lib/time';
+import { createLimiter } from '@/lib/limiter';
+import type { TvBackend } from './backend';
+import type { TvChannel } from './types';
+
+// ------------------------------------------------------------------ clock
+
+/** Wall clock in ms, refreshed every `intervalMs` (drives progress bars and "now" lines). */
+export function useClock(intervalMs = 15_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+// ---------------------------------------------------------------- catalog
+
+export interface TvProvider {
+  key: string;
+  label: string;
+}
+
+const rawNumber = (ch: TvChannel): number => {
+  const r = ch as unknown as Record<string, unknown>;
+  const v = Number(r.number ?? r.Number ?? r.channel_number ?? r.ChannelNumber ?? r.lcn ?? r.LCN);
+  return Number.isInteger(v) && v > 0 ? v : 0;
+};
+
+/** The provider's own numbers if they are complete and unique, otherwise 1..n in list order. */
+export function assignNumbers(list: TvChannel[]): TvChannel[] {
+  const raw = list.map(rawNumber);
+  const usable = raw.every((n) => n > 0) && new Set(raw).size === raw.length;
+  return list.map((c, i) => ({ ...c, number: usable ? raw[i] : i + 1 }));
+}
+
+/** Providers and all their channels, loaded once at start. */
+export function useTvCatalog(service: EPGService) {
+  const [state, setState] = useState<{
+    loading: boolean;
+    error: string | null;
+    providers: TvProvider[];
+    channels: TvChannel[];
+  }>({ loading: true, error: null, providers: [], channels: [] });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setState((s) => ({ ...s, loading: true, error: null }));
+    (async () => {
+      const raw = await service.loadProviders();
+      const providers: TvProvider[] = raw
+        .filter((p: any) => p.enabled !== false)
+        .map((p: any) => ({
+          key: String(p.name ?? p.id ?? ''),
+          label: String(p.label || p.name || `Provider ${p.id}`),
+        }))
+        .filter((p: TvProvider) => p.key);
+
+      const results = await Promise.allSettled(providers.map((p) => service.loadProviderChannels(p.key)));
+      if (cancelled) return;
+
+      const channels = assignNumbers(
+        results.flatMap((r) =>
+          r.status === 'fulfilled'
+            ? r.value.map((c) => ({ ...c, uid: `${c.provider ?? ''}|${c.id}`, number: 0 }) as TvChannel)
+            : []
+        )
+      );
+      const failed = results.length > 0 && results.every((r) => r.status === 'rejected');
+      setState({
+        loading: false,
+        providers,
+        channels,
+        error: failed
+          ? 'Kanäle konnten nicht geladen werden'
+          : channels.length === 0
+          ? 'Keine Kanäle gefunden. Provider in der Web-Oberfläche einrichten.'
+          : null,
+      });
+    })().catch((e) => {
+      if (!cancelled)
+        setState({
+          loading: false,
+          providers: [],
+          channels: [],
+          error: e instanceof Error && e.message ? e.message : 'Kanäle konnten nicht geladen werden',
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, attempt]);
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...state, reload };
+}
+
+// ------------------------------------------------------------ preferences
+
+const FAV_KEY = 'ultimate.tv.favorites';
+const RECENT_KEY = 'ultimate.tv.recent';
+const LAST_KEY = 'ultimate.tv.last';
+const RECENT_MAX = 20;
+
+function readList(key: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeValue(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+  } catch {
+    /* storage unavailable: preferences just do not persist */
+  }
+}
+
+/** Favourites, recently watched and the last channel, kept on the device. */
+export function useTvPrefs() {
+  const [favorites, setFavorites] = useState(() => readList(FAV_KEY));
+  const [recent, setRecent] = useState(() => readList(RECENT_KEY));
+  const [lastUid, setLastUid] = useState(() => {
+    try {
+      return localStorage.getItem(LAST_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const toggleFavorite = useCallback((uid: string): boolean => {
+    let added = false;
+    setFavorites((cur) => {
+      added = !cur.includes(uid);
+      const next = added ? [...cur, uid] : cur.filter((x) => x !== uid);
+      writeValue(FAV_KEY, next);
+      return next;
+    });
+    return added;
+  }, []);
+
+  const markWatched = useCallback((uid: string) => {
+    setRecent((cur) => {
+      const next = [uid, ...cur.filter((x) => x !== uid)].slice(0, RECENT_MAX);
+      writeValue(RECENT_KEY, next);
+      return next;
+    });
+    setLastUid((prev) => {
+      writeValue(LAST_KEY, uid);
+      return prev === uid ? prev : uid;
+    });
+  }, []);
+
+  return { favorites, recent, lastUid, toggleFavorite, markWatched };
+}
+
+// -------------------------------------------------------------------- EPG
+
+export interface TimedProgram {
+  program: Program;
+  start: number;
+  end: number;
+}
+
+export interface TvEpg {
+  /** Time range every channel is loaded for (epoch ms). */
+  window: { from: number; to: number };
+  /** Starts loading a channel's programmes (once; failures retry after a pause). */
+  request(channel: TvChannel): void;
+  programs(channel: TvChannel): TimedProgram[] | undefined;
+  nowNext(channel: TvChannel, now: number): { now: TimedProgram | null; next: TimedProgram | null };
+}
+
+const HALF_HOUR = 30 * 60_000;
+const HOUR = 3_600_000;
+const WINDOW_BEFORE = 6 * HOUR;
+const WINDOW_LENGTH = 36 * HOUR;
+const RETRY_AFTER_MS = 30_000;
+
+const computeWindow = () => {
+  const from = Math.floor((Date.now() - WINDOW_BEFORE) / HALF_HOUR) * HALF_HOUR;
+  return { from, to: from + WINDOW_LENGTH };
+};
+
+function toTimed(programs: Program[]): TimedProgram[] {
+  const out: TimedProgram[] = [];
+  for (const program of programs) {
+    const s = parseProgramTime(program.start_time)?.getTime();
+    const e = parseProgramTime(program.end_time)?.getTime();
+    if (s === undefined || e === undefined || isNaN(s) || isNaN(e) || e <= s) continue;
+    out.push({ program, start: s, end: e });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * One programme window (6 h back, 30 h ahead) per channel, loaded lazily for
+ * whatever the interface shows, with bounded concurrency. "Now" and "next"
+ * are computed from the clock, not from flags, so they are always current.
+ */
+export function useTvEpg(service: EPGService): TvEpg {
+  const limit = useMemo(() => createLimiter(4), []);
+  const data = useRef(new Map<string, TimedProgram[]>());
+  const requested = useRef(new Set<string>());
+  const failedAt = useRef(new Map<string, number>());
+  const win = useRef(computeWindow());
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  const bumpTimer = useRef<number>();
+
+  const scheduleBump = useCallback(() => {
+    if (bumpTimer.current) return;
+    bumpTimer.current = window.setTimeout(() => {
+      bumpTimer.current = undefined;
+      bump();
+    }, 120);
+  }, []);
+
+  // A long-running session: slide the window forward and start over.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (Date.now() > win.current.from + 12 * HOUR) {
+        win.current = computeWindow();
+        data.current.clear();
+        requested.current.clear();
+        failedAt.current.clear();
+        bump();
+      }
+    }, 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const request = useCallback(
+    (channel: TvChannel) => {
+      const uid = channel.uid;
+      if (requested.current.has(uid)) return;
+      const failed = failedAt.current.get(uid);
+      if (failed && Date.now() - failed < RETRY_AFTER_MS) return;
+      requested.current.add(uid);
+      const { from, to } = win.current;
+      limit(async () => {
+        try {
+          const programs = await service.fetchProgramsForChannel(
+            channel.id,
+            new Date(from),
+            new Date(to),
+            channel.provider
+          );
+          if (win.current.from !== from) return; // window moved on meanwhile
+          data.current.set(uid, toTimed(programs));
+          failedAt.current.delete(uid);
+        } catch {
+          requested.current.delete(uid);
+          failedAt.current.set(uid, Date.now());
+        }
+        scheduleBump();
+      });
+    },
+    [limit, service, scheduleBump]
+  );
+
+  const programs = useCallback((channel: TvChannel) => data.current.get(channel.uid), []);
+
+  const nowNext = useCallback((channel: TvChannel, now: number) => {
+    const list = data.current.get(channel.uid);
+    if (!list) return { now: null, next: null };
+    const i = list.findIndex((p) => p.start <= now && now < p.end);
+    if (i >= 0) return { now: list[i], next: list[i + 1] ?? null };
+    return { now: null, next: list.find((p) => p.start > now) ?? null };
+  }, []);
+
+  const from = win.current.from;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ window: win.current, request, programs, nowNext }), [from, request, programs, nowNext]);
+}
+
+// --------------------------------------------------------------- playback
+
+export type PlaybackStatus = 'idle' | 'loading' | 'buffering' | 'playing' | 'ended' | 'error';
+
+export interface PlaybackState {
+  channel: TvChannel | null;
+  /** Set while a past programme plays from catchup; null = live. */
+  catchup: Program | null;
+  status: PlaybackStatus;
+  error?: string;
+}
+
+/** Resolves a channel (or a catchup programme) to a stream and hands it to the video backend. */
+export function useTvPlayback(service: EPGService, backend: TvBackend) {
+  const [state, setState] = useState<PlaybackState>({ channel: null, catchup: null, status: 'idle' });
+  const reqId = useRef(0);
+  const last = useRef<{ channel: TvChannel; program: Program | null } | null>(null);
+
+  useEffect(
+    () =>
+      backend.onState((e) => {
+        setState((s) => {
+          if (!s.channel) return s;
+          switch (e.state) {
+            case 'buffering':
+              return s.status === 'error' ? s : { ...s, status: 'buffering' };
+            case 'playing':
+              return { ...s, status: 'playing', error: undefined };
+            case 'ended':
+              return { ...s, status: 'ended' };
+            case 'error':
+              return { ...s, status: 'error', error: e.message || 'Wiedergabefehler' };
+            default:
+              return s;
+          }
+        });
+      }),
+    [backend]
+  );
+
+  const start = useCallback(
+    async (channel: TvChannel, program: Program | null) => {
+      const id = ++reqId.current;
+      last.current = { channel, program };
+      setState({ channel, catchup: program, status: 'loading' });
+      const fail = (error: string) => {
+        if (id === reqId.current) setState({ channel, catchup: program, status: 'error', error });
+      };
+      try {
+        let url: string | null;
+        let drm: DrmInfo | null = null;
+        let title = channel.display_name;
+        let subtitle = 'Live';
+
+        if (program) {
+          url = await service.buildCatchupStreamUrl(channel, program);
+          if (!url) return fail('Catchup für diese Sendung nicht mehr verfügbar');
+          title = program.title;
+          subtitle = `Catchup · ${program.start_time_local ?? ''}`.trim();
+        } else {
+          const resolved = await service.resolveLiveStreamUrl(channel);
+          url = resolved.url;
+          if (!url) return fail(service.describeLiveError(resolved.error));
+        }
+        if (id !== reqId.current) return;
+
+        try {
+          drm = await service.getDrmInfo(channel);
+        } catch {
+          // A broken DRM header must not block clear streams; an encrypted one fails visibly in the player.
+          drm = null;
+        }
+        if (program && drm) {
+          // Encrypted catchup: prefer the event's own unproxied stream and its license info.
+          const event = await service.resolveEventStream(channel, program);
+          if (event) {
+            url = event.url;
+            drm = event.drm;
+          }
+        }
+        if (id !== reqId.current) return;
+        await backend.play({ url, title, subtitle, drm });
+      } catch (e) {
+        fail(e instanceof Error && e.message ? e.message : 'Wiedergabe fehlgeschlagen');
+      }
+    },
+    [service, backend]
+  );
+
+  const playChannel = useCallback((channel: TvChannel) => start(channel, null), [start]);
+  const playCatchup = useCallback((channel: TvChannel, program: Program) => start(channel, program), [start]);
+  const retry = useCallback(() => {
+    if (last.current) void start(last.current.channel, last.current.program);
+  }, [start]);
+
+  return { state, playChannel, playCatchup, retry };
+}

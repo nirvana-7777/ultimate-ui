@@ -1,30 +1,28 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
 /**
  * Native-app helpers. The Android app is this same SPA inside a Capacitor
- * WebView. Capacitor injects `window.Capacitor` in the app only, so the web
- * bundle needs no @capacitor/* dependency and behaves exactly as before in a
- * browser (isNative() === false, apiUrl() returns its argument unchanged).
+ * WebView. In a browser isNative() is false and apiUrl() returns its argument
+ * unchanged, so the web build behaves exactly as before.
+ *
+ * @capacitor/core must be bundled: the bare window.Capacitor that the native
+ * bridge injects has no registerPlugin(), so plugins cannot be looked up
+ * through it.
  */
-
-interface CapacitorGlobal {
-  isNativePlatform?: () => boolean;
-  registerPlugin?: (name: string) => unknown;
-}
-
-const capacitor = (): CapacitorGlobal | undefined =>
-  (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
 
 export function isNative(): boolean {
   try {
-    return !!capacitor()?.isNativePlatform?.();
+    return Capacitor.isNativePlatform();
   } catch {
     return false;
   }
 }
 
 /** Proxy for a native Capacitor plugin by name, or null outside the app. */
-export function registerNativePlugin<T>(name: string): T | null {
+export function registerNativePlugin<T extends object>(name: string): T | null {
+  if (!isNative()) return null;
   try {
-    return (capacitor()?.registerPlugin?.(name) as T | undefined) ?? null;
+    return registerPlugin<T>(name);
   } catch {
     return null;
   }

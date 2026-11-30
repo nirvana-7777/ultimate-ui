@@ -1,4 +1,16 @@
-# Unreleased - Android app: ExoPlayer, server setup
+# Unreleased - Android app: ExoPlayer, server setup, Android TV
+
+## Android TV (Live TV)
+- Same APK as the phone app (LEANBACK launcher + banner). On a TV the app starts its own interface (`src/tv/`,
+  loaded on demand); web and phone keep the normal UI. `?tv=1` shows the TV interface in a browser for development
+  (no video there), `?tv=0` forces it off.
+- Video is ExoPlayer in a native view behind the transparent WebView, so the whole interface is HTML/CSS drawn over
+  the picture: channel panel (groups: favourites, recently watched, all, per provider; now + progress), info banner,
+  programme guide with the running channel in a corner preview, zapping (up/down, CH+/CH-), number entry, last
+  channel, favourites (long OK / yellow / red), catchup from the guide, menu (reload, change server, exit).
+- Remote keys the WebView does not deliver (CH+/-, Guide, Info, Menu, Back, colour keys) are forwarded by
+  `MainActivity` as plugin event `tvKey`. Not covered yet: audio/subtitle track selection, VOD, recordings.
+
 
 ## Added
 - Android (Capacitor) build: `npm run android:sync` in `ultimate-ui-react/` builds the SPA with relative asset
