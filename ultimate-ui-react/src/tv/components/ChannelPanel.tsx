@@ -9,6 +9,10 @@ import type { TvChannel, TvGroup } from '../types';
 import { ChannelEpg } from './ChannelEpg';
 
 const VISIBLE = 9;
+const GROUPS_VISIBLE = 11;
+
+/** Step through a list that wraps: before the first comes the last, after the last the first. */
+const wrap = (i: number, delta: number, n: number) => (n <= 0 ? 0 : (((i + delta) % n) + n) % n);
 
 interface Props {
   service: EPGService;
@@ -61,6 +65,11 @@ export function ChannelPanel({
   const first = clamp(sel - 4, 0, Math.max(0, channels.length - VISIBLE));
   const visible = channels.slice(first, first + VISIBLE);
 
+  // The group list scrolls with its selection, like the channel list.
+  const gSel = clamp(gIdx, 0, Math.max(0, groups.length - 1));
+  const gFirst = clamp(gSel - Math.floor(GROUPS_VISIBLE / 2), 0, Math.max(0, groups.length - GROUPS_VISIBLE));
+  const visibleGroups = groups.slice(gFirst, gFirst + GROUPS_VISIBLE);
+
   // Load "now" for the rows on screen (plus the next page, so paging is instant).
   useEffect(() => {
     channels.slice(first, first + VISIBLE * 2).forEach((c) => epg.request(c));
@@ -83,15 +92,15 @@ export function ChannelPanel({
         break;
       case 'up':
         if (showGroups) {
-          setGIdx(clamp(gIdx - 1, 0, groups.length - 1));
+          setGIdx(wrap(gIdx, -1, groups.length));
           setCIdx(0);
-        } else setCIdx(clamp(sel - 1, 0, channels.length - 1));
+        } else setCIdx(wrap(sel, -1, channels.length));
         break;
       case 'down':
         if (showGroups) {
-          setGIdx(clamp(gIdx + 1, 0, groups.length - 1));
+          setGIdx(wrap(gIdx, 1, groups.length));
           setCIdx(0);
-        } else setCIdx(clamp(sel + 1, 0, channels.length - 1));
+        } else setCIdx(wrap(sel, 1, channels.length));
         break;
       case 'channelUp':
         setCIdx(clamp(sel - VISIBLE, 0, channels.length - 1));
@@ -122,8 +131,8 @@ export function ChannelPanel({
     >
       {showGroups && (
         <div className="tv-panel__groups is-active">
-          {groups.map((g, i) => (
-            <div key={g.id} className={`tv-group ${i === gIdx ? 'is-selected' : ''}`}>
+          {visibleGroups.map((g, i) => (
+            <div key={g.id} className={`tv-group ${gFirst + i === gSel ? 'is-selected' : ''}`}>
               <span>{g.label}</span>
               <small>{g.channels.length}</small>
             </div>

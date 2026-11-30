@@ -4,20 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="feedback tv">
-      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-anydpi-v26/ic_banner.xml" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xhdpi/ic_banner.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/mipmap-xhdpi/ic_banner_foreground.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/values/ic_banner_background.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ProgramDetailsModal.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ProgramDetailsModal.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/programMeta.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/programMeta.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/types.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/types.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="cache channels">
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/bootstrap.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/bootstrap.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/catalogCache.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/catalogCache.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/ChannelPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/ChannelPanel.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/Guide.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/Guide.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/InfoBanner.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/InfoBanner.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -92,22 +83,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00174" summary="fix playback">
-      <option name="closed" value="true" />
-      <created>1794766387111</created>
-      <option name="number" value="00174" />
-      <option name="presentableId" value="LOCAL-00174" />
-      <option name="project" value="LOCAL" />
-      <updated>1794766387111</updated>
-    </task>
-    <task id="LOCAL-00175" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794772208653</created>
-      <option name="number" value="00175" />
-      <option name="presentableId" value="LOCAL-00175" />
-      <option name="project" value="LOCAL" />
-      <updated>1794772208653</updated>
     </task>
     <task id="LOCAL-00176" summary="autoplay">
       <option name="closed" value="true" />
@@ -485,15 +460,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796036040836</updated>
     </task>
-    <option name="localTasksCounter" value="223" />
+    <task id="LOCAL-00223" summary="fixes bar">
+      <option name="closed" value="true" />
+      <created>1796069020776</created>
+      <option name="number" value="00223" />
+      <option name="presentableId" value="LOCAL-00223" />
+      <option name="project" value="LOCAL" />
+      <updated>1796069020776</updated>
+    </task>
+    <task id="LOCAL-00224" summary="cache channels">
+      <option name="closed" value="true" />
+      <created>1796071159547</created>
+      <option name="number" value="00224" />
+      <option name="presentableId" value="LOCAL-00224" />
+      <option name="project" value="LOCAL" />
+      <updated>1796071159547</updated>
+    </task>
+    <option name="localTasksCounter" value="225" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="linter" />
-    <MESSAGE value="use ts" />
     <MESSAGE value="add provider parameter" />
     <MESSAGE value="change to react" />
     <MESSAGE value="change layout" />
@@ -517,6 +506,8 @@
     <MESSAGE value="add androidtv" />
     <MESSAGE value="increase size limit" />
     <MESSAGE value="feedback tv" />
-    <option name="LAST_COMMIT_MESSAGE" value="feedback tv" />
+    <MESSAGE value="fixes bar" />
+    <MESSAGE value="cache channels" />
+    <option name="LAST_COMMIT_MESSAGE" value="cache channels" />
   </component>
 </project>

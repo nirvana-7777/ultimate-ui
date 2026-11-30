@@ -34,9 +34,27 @@ export function readCatalog(): CachedCatalog | null {
   }
 }
 
+/** Only what the TV interface and stream lookup use: provider lists carry many more raw fields. */
+function slim(c: TvChannel): TvChannel {
+  const out: Record<string, unknown> = {
+    id: c.id,
+    uid: c.uid,
+    number: c.number,
+    name: c.name,
+    display_name: c.display_name,
+    provider: c.provider,
+    catchup: c.catchup,
+  };
+  if (c.icon_url) out.icon_url = c.icon_url;
+  if (c.streamUrl) out.streamUrl = c.streamUrl;
+  if (c.StreamUrl) out.StreamUrl = c.StreamUrl;
+  return out as unknown as TvChannel;
+}
+
 export function writeCatalog(catalog: CachedCatalog): void {
   try {
-    const raw = JSON.stringify({ v: 1, at: Date.now(), server: getServerUrl(), ...catalog } satisfies Stored);
+    const slimmed = { providers: catalog.providers, channels: catalog.channels.map(slim) };
+    const raw = JSON.stringify({ v: 1, at: Date.now(), server: getServerUrl(), ...slimmed } satisfies Stored);
     if (raw.length > MAX_BYTES) return; // too big for a start-up cache: just load normally
     localStorage.setItem(KEY, raw);
   } catch {

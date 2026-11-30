@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { fetchRemoteConfig, installConfig } from '@/lib/bootstrap';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { cacheConfig, fetchRemoteConfig, installConfig, readCachedConfig } from '@/lib/bootstrap';
 import { clearServerUrl, getServerUrl, normalizeServerUrl, setServerUrl } from '@/lib/platform';
 
 type Phase = 'loading' | 'setup' | 'ready';
@@ -15,7 +15,17 @@ function describeError(e: unknown, url: string): string {
  * settings synchronously while mounting).
  */
 export function NativeGate({ children }: { children: ReactNode }) {
-  const [phase, setPhase] = useState<Phase>(() => (getServerUrl() ? 'loading' : 'setup'));
+  // Known server with saved settings: start at once, refresh the settings in the background.
+  const fromCache = useRef(false);
+  const [phase, setPhase] = useState<Phase>(() => {
+    const saved = getServerUrl();
+    if (!saved) return 'setup';
+    const cached = readCachedConfig(saved);
+    if (!cached) return 'loading';
+    installConfig(cached);
+    fromCache.current = true;
+    return 'ready';
+  });
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState(() => getServerUrl() || 'http://');
 
@@ -25,6 +35,7 @@ export function NativeGate({ children }: { children: ReactNode }) {
     try {
       const cfg = await fetchRemoteConfig(url);
       setServerUrl(url);
+      cacheConfig(url, cfg);
       installConfig(cfg);
       setPhase('ready');
     } catch (e) {
@@ -35,7 +46,14 @@ export function NativeGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = getServerUrl();
-    if (saved) void connect(saved);
+    if (!saved) return;
+    if (fromCache.current) {
+      fetchRemoteConfig(saved)
+        .then((cfg) => cacheConfig(saved, cfg))
+        .catch(() => undefined); // keep the saved settings; the interface shows what is unreachable
+    } else {
+      void connect(saved);
+    }
   }, [connect]);
 
   if (phase === 'ready') return <>{children}</>;
