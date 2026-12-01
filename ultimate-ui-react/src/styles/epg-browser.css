@@ -357,8 +357,9 @@
 }
 .tl-detail-body { display: flex; flex-direction: column; gap: 8px; }
 
-/* Hero: preview image fades out towards the bottom (mask, so it blends into any row
-   background incl. the live tint); the text block overlaps the faded part. */
+/* Hero: preview image fades towards the bottom but stays partly visible down to its
+   lower edge (mask, so it blends into any row background incl. the live tint); the
+   text block overlaps the faded part. */
 .tl-hero {
   position: relative;
   width: 100%;
@@ -368,8 +369,8 @@
   overflow: hidden;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: var(--bg-tertiary);
-  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 88%);
-  mask-image: linear-gradient(to bottom, #000 40%, transparent 88%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.55) 100%);
+  mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.55) 100%);
 }
 .tl-hero-image {
   display: block;
