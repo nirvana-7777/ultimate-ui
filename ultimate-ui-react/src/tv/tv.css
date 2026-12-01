@@ -899,3 +899,12 @@ html.tv-mode body {
   color: var(--tv-dim);
   font-size: 1.3rem;
 }
+
+/* ------------------------------------------------------------- main menu / settings */
+
+.tv-menu__item--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4rem;
+}

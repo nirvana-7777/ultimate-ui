@@ -13,6 +13,11 @@
 - Behaviour: Left opens the channel list (channels only), Left again the groups, Right on the list opens the guide;
   short OK shows the info banner; choosing the channel that is already playing only shows the banner; no channel
   numbers or key legend on screen; catchup is shown by a symbol; the loading spinner only appears after 3 s.
+- Android TV navigation: Right while watching jumps straight back to the previously watched channel (Info still shows
+  the banner). Left in the groups column opens the main menu: Channels, Recordings, VOD, Settings (always last).
+  Recordings and VOD only show a notice on the TV for now. Settings is kept minimal: Subtitles, off by default
+  (before, ExoPlayer showed them whenever the stream marked a track as default); the choice is stored on the device
+  and sent to the native player (`setSubtitlesEnabled`).
 - Android TV launcher entry (LEANBACK_LAUNCHER) and a 320x180 banner, so the app shows as a TV tile, not a square icon.
 
 

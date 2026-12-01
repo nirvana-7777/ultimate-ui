@@ -27,12 +27,14 @@ interface Props {
   onNotice(message: string): void;
   onToggleFavorite(channel: TvChannel): void;
   onGuide(): void;
+  onMainMenu(): void;
   onClose(): void;
 }
 
 /**
  * Channel list (TiviMate style). It opens with the channels only; Left once more
- * slides the groups in, Right goes back to the channels. Right on the channels
+ * slides the groups in, Right goes back to the channels. Left on the groups opens
+ * the main menu. Right on the channels
  * shows the programme of the selected channel next to the list (as in the web
  * interface); the full guide stays on the Guide key.
  */
@@ -49,6 +51,7 @@ export function ChannelPanel({
   onNotice,
   onToggleFavorite,
   onGuide,
+  onMainMenu,
   onClose,
 }: Props) {
   const [gIdx, setGIdx] = useState(() => Math.max(0, groups.findIndex((g) => g.id === initialGroupId)));
@@ -84,7 +87,8 @@ export function ChannelPanel({
         onGuide();
         break;
       case 'left':
-        setShowGroups(true);
+        if (showGroups) onMainMenu();
+        else setShowGroups(true);
         break;
       case 'right':
         if (showGroups) setShowGroups(false);

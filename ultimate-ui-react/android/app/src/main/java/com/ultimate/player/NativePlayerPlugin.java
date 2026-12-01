@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -43,6 +44,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   embeddedPlay(request) / embeddedStop()          ExoPlayer in a view BEHIND the transparent WebView
  *   embeddedLayout({fullscreen, x, y, width, height})   video full screen or in a rectangle (pixels)
  *   playbackInfo()                                  {decoder, hardware, codec, width, height, droppedFrames}
+ *   setSubtitlesEnabled({enabled})                  subtitles on/off (default off)
  *   exitApp()
  *   events: "embeddedState" {state: buffering|playing|ended|error|stopped, message?}, "tvKey" {key}
  */
@@ -56,6 +58,8 @@ public class NativePlayerPlugin extends Plugin {
     private final PlayerSupport.PlaybackProbe probe = new PlayerSupport.PlaybackProbe();
     /** Something was playing when the app went to the background: rejoin on resume. */
     private boolean resumeEmbedded;
+    /** Subtitles stay off until the TV settings switch them on. */
+    private boolean subtitlesEnabled = false;
 
     // ------------------------------------------------------------------ phone
 
@@ -175,7 +179,26 @@ public class NativePlayerPlugin extends Plugin {
                 emitState("error", PlayerSupport.describe(error));
             }
         });
+        applySubtitles();
         embeddedView.setPlayer(embedded);
+    }
+
+    /** Must run on the UI thread. Survives channel changes: track selection parameters belong to the player. */
+    private void applySubtitles() {
+        if (embedded == null) return;
+        embedded.setTrackSelectionParameters(embedded.getTrackSelectionParameters()
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled)
+                .build());
+    }
+
+    @PluginMethod
+    public void setSubtitlesEnabled(PluginCall call) {
+        subtitlesEnabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        getActivity().runOnUiThread(() -> {
+            applySubtitles();
+            call.resolve();
+        });
     }
 
     @PluginMethod

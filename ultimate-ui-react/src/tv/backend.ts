@@ -34,6 +34,7 @@ export interface TvBackend {
   onKey(cb: (key: string) => void): () => void;
   setRemoteMode(enabled: boolean): Promise<void>;
   exit(): Promise<void>;
+  setSubtitles(enabled: boolean): Promise<void>;
   /** One line about the running stream's decoder, for the menu. */
   info(): Promise<string>;
 }
@@ -75,6 +76,7 @@ function nativeBackend(): TvBackend {
     onKey: (cb) => subscribe(() => plugin.addListener('tvKey', (d) => cb(d.key))),
     setRemoteMode: (enabled) => plugin.setRemoteMode({ enabled }),
     exit: () => plugin.exitApp(),
+    setSubtitles: (enabled) => plugin.setSubtitlesEnabled({ enabled }),
     info: async () => {
       const i = await plugin.playbackInfo();
       if (!i.decoder) return 'Noch kein Video gestartet';
@@ -108,6 +110,7 @@ function stubBackend(): TvBackend {
     onKey: () => () => undefined,
     setRemoteMode: async () => undefined,
     exit: async () => console.info('[tv] stub exit'),
+    setSubtitles: async (enabled) => console.info('[tv] stub subtitles', enabled),
     info: async () => 'Keine native Wiedergabe (Browser)',
   };
 }

@@ -136,6 +136,7 @@ export function useTvCatalog(service: EPGService) {
 const FAV_KEY = 'ultimate.tv.favorites';
 const RECENT_KEY = 'ultimate.tv.recent';
 const LAST_KEY = 'ultimate.tv.last';
+const SUBTITLES_KEY = 'ultimate.tv.subtitles';
 const RECENT_MAX = 20;
 
 function readList(key: string): string[] {
@@ -155,7 +156,7 @@ function writeValue(key: string, value: unknown) {
   }
 }
 
-/** Favourites, recently watched and the last channel, kept on the device. */
+/** Favourites, recently watched, the last channel and the settings, kept on the device. */
 export function useTvPrefs() {
   const [favorites, setFavorites] = useState(() => readList(FAV_KEY));
   const [recent, setRecent] = useState(() => readList(RECENT_KEY));
@@ -166,6 +167,20 @@ export function useTvPrefs() {
       return '';
     }
   });
+
+  /** Subtitles are off until the viewer switches them on (Settings). */
+  const [subtitles, setSubtitlesState] = useState(() => {
+    try {
+      return localStorage.getItem(SUBTITLES_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const setSubtitles = useCallback((on: boolean) => {
+    setSubtitlesState(on);
+    writeValue(SUBTITLES_KEY, on ? '1' : '0');
+  }, []);
 
   const toggleFavorite = useCallback((uid: string): boolean => {
     let added = false;
@@ -190,7 +205,7 @@ export function useTvPrefs() {
     });
   }, []);
 
-  return { favorites, recent, lastUid, toggleFavorite, markWatched };
+  return { favorites, recent, lastUid, subtitles, setSubtitles, toggleFavorite, markWatched };
 }
 
 // -------------------------------------------------------------------- EPG

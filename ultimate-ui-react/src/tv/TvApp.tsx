@@ -15,11 +15,12 @@ import { dispatchNativeKey, installRemote, useRemote } from './remote';
 import { ChannelPanel } from './components/ChannelPanel';
 import { Guide } from './components/Guide';
 import { InfoBanner } from './components/InfoBanner';
+import { MainMenu, SettingsMenu, type MainMenuTarget } from './components/MainMenu';
 import { MenuOverlay, NumberEntry, VideoStatus, type MenuItem } from './components/Overlays';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'menu' | 'number';
+type Layer = 'none' | 'panel' | 'guide' | 'menu' | 'main' | 'settings' | 'number';
 
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
@@ -67,6 +68,11 @@ export default function TvApp() {
   // ------------------------------------------------------------- plumbing
 
   useEffect(() => installRemote(), []);
+
+  // Subtitles: off unless the viewer switched them on; the native player gets the choice at start and on change.
+  useEffect(() => {
+    void backend.setSubtitles(prefs.subtitles).catch(() => undefined);
+  }, [backend, prefs.subtitles]);
 
   useEffect(() => {
     void backend.setRemoteMode(true);
@@ -169,6 +175,14 @@ export default function TvApp() {
     [zapList, pending, current, requestEpg, play, showBanner]
   );
 
+  /** Back to the channel watched before this one (also after a restart: the recent list remembers it). */
+  const switchToLast = useCallback(() => {
+    const uid = previousUid.current ?? prefs.recent.find((u) => u !== currentUid.current) ?? null;
+    const prev = uid ? channels.find((c) => c.uid === uid) : undefined;
+    if (prev) play(prev);
+    else showToast('Kein vorheriger Sender');
+  }, [channels, prefs.recent, play, showToast]);
+
   const toggleFavorite = useCallback(
     (channel: TvChannel) => {
       const added = prefs.toggleFavorite(channel.uid);
@@ -205,6 +219,19 @@ export default function TvApp() {
 
   const closeLayer = useCallback(() => setLayer('none'), []);
 
+  const openMainTarget = useCallback(
+    (target: MainMenuTarget) => {
+      if (target === 'channels') setLayer('panel');
+      else if (target === 'settings') setLayer('settings');
+      else {
+        // Recordings and VOD have no TV screens yet: the entries are in place, the screens follow.
+        setLayer('none');
+        showToast(target === 'vod' ? 'VOD ist auf dem Fernseher noch nicht verfügbar' : 'Aufnahmen sind auf dem Fernseher noch nicht verfügbar');
+      }
+    },
+    [showToast]
+  );
+
   const lookupNumber = (value: string) => channels.find((c) => c.number === Number(value)) ?? null;
 
   const commitNumber = useCallback(() => {
@@ -237,6 +264,8 @@ export default function TvApp() {
           setLayer('panel');
           return true;
         case 'right':
+          switchToLast();
+          return true;
         case 'info':
           showBanner();
           return true;
@@ -251,11 +280,9 @@ export default function TvApp() {
         case 'okLong':
           if (current) toggleFavorite(current);
           return true;
-        case 'lastChannel': {
-          const prev = channels.find((c) => c.uid === previousUid.current);
-          if (prev) play(prev);
+        case 'lastChannel':
+          switchToLast();
           return true;
-        }
         case 'digit':
           setDigits(String(e.digit));
           setLayer('number');
@@ -381,6 +408,7 @@ export default function TvApp() {
           onNotice={showToast}
           onToggleFavorite={toggleFavorite}
           onGuide={() => setLayer('guide')}
+          onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
         />
       )}
@@ -410,6 +438,12 @@ export default function TvApp() {
       )}
 
       {layer === 'menu' && <MenuOverlay items={menuItems} onClose={closeLayer} />}
+
+      {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} />}
+
+      {layer === 'settings' && (
+        <SettingsMenu subtitles={prefs.subtitles} onSubtitles={prefs.setSubtitles} onClose={() => setLayer('main')} />
+      )}
 
       {layer === 'number' && (
         <NumberEntry
