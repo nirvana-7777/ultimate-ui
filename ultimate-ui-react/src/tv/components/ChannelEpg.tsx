@@ -4,7 +4,9 @@ import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
 import type { EPGService } from '@/services/epgService';
 import { toTimed, type TimedProgram } from '../data';
+import type { TimerItem } from '@/lib/recordings';
 import { clamp, fmtMinutes, fmtRange, fmtTime } from '../format';
+import { useRecordActions } from '../recordings';
 import { useRemote } from '../remote';
 import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
@@ -130,6 +132,7 @@ interface Props {
 export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, onNotice, onBack }: Props) {
   const { programs, loading, failed, earlier, later } = useChannelProgramme(service, channel);
   const [selStart, setSelStart] = useState<number | null>(null);
+  const record = useRecordActions(channel.provider, onNotice);
 
   // Start on the running programme (or the next one) as soon as data is there.
   useEffect(() => {
@@ -160,7 +163,8 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
       if (isCatchupEligible(sel.program, channel, new Date(now))) return onPlayCatchup(sel.program);
       return onNotice('Catchup für diese Sendung nicht verfügbar');
     }
-    onNotice('Diese Sendung hat noch nicht begonnen');
+    // Not started yet: the button in the details plans (or cancels) a recording.
+    void record.toggle(channel, sel.program);
   };
 
   useRemote((e) => {
@@ -209,6 +213,7 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
             const live = p.start <= now && now < p.end;
             const past = p.end <= now;
             const catchupOk = past && isCatchupEligible(p.program, channel, new Date(now));
+            const recording = p.start > now && !!record.timerFor(p.program);
             return (
               <div key={`${p.start}-${p.program.title}`}>
                 {newDay && <div className="tv-cepg__day">{dayLabel(p.start, now)}</div>}
@@ -219,6 +224,7 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
                     <span className="tv-prog__time">{fmtTime(p.start)}</span>
                     <span className="tv-prog__title">{p.program.title}</span>
                     {live && <span className="tv-badge tv-badge--live">Live</span>}
+                    {recording && <span className="tv-badge tv-badge--rec">Rec</span>}
                     {catchupOk && (
                       <span className="tv-badge tv-badge--icon">
                         <CatchupIcon size="1.4rem" />
@@ -240,7 +246,7 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
         </div>
       </div>
 
-      <ProgramDetails item={sel} channel={channel} now={now} />
+      <ProgramDetails item={sel} channel={channel} now={now} timer={sel ? record.timerFor(sel.program) : undefined} />
     </>
   );
 }
@@ -274,13 +280,24 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Right-hand column: preview picture and everything known about the selected programme. */
-function ProgramDetails({ item, channel, now }: { item: TimedProgram | null; channel: TvChannel; now: number }) {
+function ProgramDetails({
+  item,
+  channel,
+  now,
+  timer,
+}: {
+  item: TimedProgram | null;
+  channel: TvChannel;
+  now: number;
+  timer?: TimerItem;
+}) {
   // The picture follows the selection a moment later, so holding Down does not fetch one per row.
   const picUrl = useDebounced(item?.program.image_url || item?.program.icon_url || '', PIC_DELAY_MS);
   if (!item) return <aside className="tv-details" />;
   const pr = item.program;
   const live = item.start <= now && now < item.end;
   const past = item.end <= now;
+  const future = item.start > now;
   const catchupOk = past && isCatchupEligible(pr, channel, new Date(now));
   const tags = [pr.category, pr.year, pr.country, pr.rating, pr.episode_formatted, ...techLabels(pr)].filter(Boolean);
   const cast = castText(pr);
@@ -290,7 +307,7 @@ function ProgramDetails({ item, channel, now }: { item: TimedProgram | null; cha
     ? 'OK: Aus dem Archiv abspielen'
     : past
     ? 'Kein Archiv für diese Sendung'
-    : 'Noch nicht gestartet';
+    : '';
 
   return (
     <aside className="tv-details">
@@ -316,6 +333,12 @@ function ProgramDetails({ item, channel, now }: { item: TimedProgram | null; cha
       {pr.description && <p className="tv-details__desc">{pr.description}</p>}
       <Fact label="Regie">{typeof pr.directors === 'string' ? pr.directors : ''}</Fact>
       <Fact label="Besetzung">{cast}</Fact>
+      {future && (
+        <div className={`tv-button ${timer ? 'is-set' : ''}`}>
+          <span className="tv-rec-dot" />
+          {timer ? 'Aufnahme geplant · OK zum Löschen' : 'Aufnehmen'}
+        </div>
+      )}
       <div className="tv-details__hint">{hint}</div>
     </aside>
   );

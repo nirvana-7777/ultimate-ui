@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type { EPGService } from '@/services/epgService';
 import type { Program } from '@/lib/types';
 import type { DrmInfo } from '@/lib/drm';
+import type { RecordingItem } from '@/lib/recordings';
+import { cloudRecordings } from '@/services/recordingsService';
 import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
@@ -335,6 +337,8 @@ export interface PlaybackState {
   channel: TvChannel | null;
   /** Set while a past programme plays from catchup; null = live. */
   catchup: Program | null;
+  /** Set while a recording plays; `channel` is then the channel to return to. */
+  recording?: RecordingItem | null;
   status: PlaybackStatus;
   error?: string;
 }
@@ -343,13 +347,13 @@ export interface PlaybackState {
 export function useTvPlayback(service: EPGService, backend: TvBackend) {
   const [state, setState] = useState<PlaybackState>({ channel: null, catchup: null, status: 'idle' });
   const reqId = useRef(0);
-  const last = useRef<{ channel: TvChannel; program: Program | null } | null>(null);
+  const last = useRef<{ channel: TvChannel; program: Program | null } | { recording: RecordingItem } | null>(null);
 
   useEffect(
     () =>
       backend.onState((e) => {
         setState((s) => {
-          if (!s.channel) return s;
+          if (!s.channel && !s.recording) return s;
           switch (e.state) {
             case 'buffering':
               return s.status === 'error' ? s : { ...s, status: 'buffering' };
@@ -418,9 +422,38 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
 
   const playChannel = useCallback((channel: TvChannel) => start(channel, null), [start]);
   const playCatchup = useCallback((channel: TvChannel, program: Program) => start(channel, program), [start]);
-  const retry = useCallback(() => {
-    if (last.current) void start(last.current.channel, last.current.program);
-  }, [start]);
 
-  return { state, playChannel, playCatchup, retry };
+  /** A finished or running recording. The channel on screen stays in `state.channel`, so Back can return to it. */
+  const playRecording = useCallback(
+    async (item: RecordingItem) => {
+      const id = ++reqId.current;
+      last.current = { recording: item };
+      setState((s) => ({ channel: s.channel, catchup: null, recording: item, status: 'loading' }));
+      const fail = (error: string) => {
+        if (id === reqId.current) setState((s) => ({ channel: s.channel, catchup: null, recording: item, status: 'error', error }));
+      };
+      try {
+        const target = await cloudRecordings.resolvePlayback(item);
+        if (id !== reqId.current) return;
+        await backend.play({
+          url: target.url,
+          title: item.title,
+          subtitle: ['Aufnahme', item.channelName].filter(Boolean).join(' · '),
+          drm: target.drm,
+        });
+      } catch (e) {
+        fail(e instanceof Error && e.message ? e.message : 'Wiedergabe fehlgeschlagen');
+      }
+    },
+    [backend]
+  );
+
+  const retry = useCallback(() => {
+    const l = last.current;
+    if (!l) return;
+    if ('recording' in l) void playRecording(l.recording);
+    else void start(l.channel, l.program);
+  }, [start, playRecording]);
+
+  return { state, playChannel, playCatchup, playRecording, retry };
 }

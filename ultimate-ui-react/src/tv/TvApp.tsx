@@ -15,17 +15,22 @@ import { dispatchNativeKey, installRemote, useRemote } from './remote';
 import { ChannelPanel } from './components/ChannelPanel';
 import { Guide } from './components/Guide';
 import { InfoBanner } from './components/InfoBanner';
-import { MainMenu, SettingsMenu, type MainMenuTarget } from './components/MainMenu';
-import { MenuOverlay, NumberEntry, VideoStatus, type MenuItem } from './components/Overlays';
+import { MainMenu, SettingsMenu, type MainMenuTarget, type SettingsItem } from './components/MainMenu';
+import { NumberEntry, VideoStatus } from './components/Overlays';
+import { RecordingsPanel } from './components/RecordingsPanel';
+import type { RecordingItem } from '@/lib/recordings';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'menu' | 'main' | 'settings' | 'number';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'recordings' | 'settings' | 'number';
 
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
 const TOAST_MS = 2600;
 const EXIT_WINDOW_MS = 2000;
+/** The channel list refreshes itself in the background: every few hours, and after the TV woke up. */
+const CATALOG_REFRESH_MS = 6 * 3_600_000;
+const CATALOG_RESUME_MS = 3_600_000;
 
 /**
  * Android TV interface (Live TV). The picture comes from the video backend
@@ -51,6 +56,8 @@ export default function TvApp() {
 
   const [layer, setLayer] = useState<Layer>('none');
   const [groupId, setGroupId] = useState(GROUP_ALL);
+  /** Group the channel list opens on when it was entered from the menu (Favourites); null = the chosen group. */
+  const [panelGroup, setPanelGroup] = useState<string | null>(null);
   const [digits, setDigits] = useState('');
   const [bannerOn, setBannerOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -73,6 +80,24 @@ export default function TvApp() {
   useEffect(() => {
     void backend.setSubtitles(prefs.subtitles).catch(() => undefined);
   }, [backend, prefs.subtitles]);
+
+  const { reload: reloadCatalog } = catalog;
+  useEffect(() => {
+    let last = Date.now();
+    const run = () => {
+      last = Date.now();
+      reloadCatalog();
+    };
+    const timer = window.setInterval(run, CATALOG_REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last > CATALOG_RESUME_MS) run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [reloadCatalog]);
 
   useEffect(() => {
     void backend.setRemoteMode(true);
@@ -129,7 +154,7 @@ export default function TvApp() {
   currentUid.current = playback.state.channel?.uid ?? null;
   const stateRef = useRef(playback.state);
   stateRef.current = playback.state;
-  const { playChannel } = playback;
+  const { playChannel, playRecording } = playback;
   const { markWatched } = prefs;
   const { request: requestEpg } = epg;
 
@@ -149,7 +174,7 @@ export default function TvApp() {
   const select = useCallback(
     (channel: TvChannel) => {
       const st = stateRef.current;
-      if (st.channel?.uid === channel.uid && !st.catchup && st.status !== 'error') {
+      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && st.status !== 'error') {
         setPending(null);
         showBanner();
         return;
@@ -201,7 +226,7 @@ export default function TvApp() {
 
   // A finished catchup programme returns to the live channel.
   useEffect(() => {
-    if (playback.state.status === 'ended' && playback.state.catchup && playback.state.channel) {
+    if (playback.state.status === 'ended' && (playback.state.catchup || playback.state.recording) && playback.state.channel) {
       void playback.playChannel(playback.state.channel);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,18 +244,54 @@ export default function TvApp() {
 
   const closeLayer = useCallback(() => setLayer('none'), []);
 
+  const playRecordingItem = useCallback(
+    (item: RecordingItem) => {
+      if (item.status === 'PENDING') return showToast('Diese Aufnahme hat noch nicht begonnen');
+      if (item.status === 'FAILED') return showToast('Diese Aufnahme ist fehlgeschlagen');
+      closeLayer();
+      void playRecording(item);
+      showToast(`Aufnahme: ${item.title}`, 4000);
+    },
+    [closeLayer, playRecording, showToast]
+  );
+
   const openMainTarget = useCallback(
     (target: MainMenuTarget) => {
-      if (target === 'channels') setLayer('panel');
-      else if (target === 'settings') setLayer('settings');
-      else {
-        // Recordings and VOD have no TV screens yet: the entries are in place, the screens follow.
-        setLayer('none');
-        showToast(target === 'vod' ? 'VOD ist auf dem Fernseher noch nicht verfügbar' : 'Aufnahmen sind auf dem Fernseher noch nicht verfügbar');
+      switch (target) {
+        case 'channels':
+          setPanelGroup(null);
+          setLayer('panel');
+          break;
+        case 'favorites':
+          if (prefs.favorites.length === 0) showToast('Noch keine Favoriten');
+          else {
+            setPanelGroup(GROUP_FAVORITES);
+            setLayer('panel');
+          }
+          break;
+        case 'guide':
+          setLayer('guide');
+          break;
+        case 'recordings':
+          setLayer('recordings');
+          break;
+        case 'settings':
+          setLayer('settings');
+          break;
+        default:
+          // VOD has no TV screen yet: the entry is in place, the screen follows.
+          showToast('VOD ist auf dem Fernseher noch nicht verfügbar');
       }
     },
-    [showToast]
+    [prefs.favorites.length, showToast]
   );
+
+  const showPlaybackInfo = useCallback(() => {
+    backend
+      .info()
+      .then((text) => showToast(text, 8000))
+      .catch(() => showToast('Wiedergabe-Info nicht verfügbar'));
+  }, [backend, showToast]);
 
   const lookupNumber = (value: string) => channels.find((c) => c.number === Number(value)) ?? null;
 
@@ -261,19 +322,22 @@ export default function TvApp() {
           else showBanner();
           return true;
         case 'left':
+          setPanelGroup(null);
           setLayer('panel');
           return true;
         case 'right':
           switchToLast();
           return true;
         case 'info':
-          showBanner();
+          // Info once: banner. Info again while it shows: decoder / playback details.
+          if (bannerOn) showPlaybackInfo();
+          else showBanner();
           return true;
         case 'guide':
           setLayer('guide');
           return true;
         case 'menu':
-          setLayer('menu');
+          setLayer('main');
           return true;
         case 'red':
         case 'yellow':
@@ -288,7 +352,10 @@ export default function TvApp() {
           setLayer('number');
           return true;
         case 'back':
-          if (bannerOn) {
+          if (playback.state.recording && playback.state.channel) {
+            // Leaving a recording returns to the channel that was on.
+            void playChannel(playback.state.channel);
+          } else if (bannerOn) {
             setBannerOn(false);
           } else if (exitArmed.current) {
             void backend.stop();
@@ -309,26 +376,8 @@ export default function TvApp() {
     { modal: false, active: layer === 'none' }
   );
 
-  const menuItems: MenuItem[] = [
-    ...(current
-      ? [
-          {
-            label: prefs.favorites.includes(current.uid) ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen',
-            action: () => toggleFavorite(current),
-          },
-        ]
-      : []),
-    { label: 'Programmführer', action: () => setLayer('guide') },
-    { label: 'Kanalliste neu laden', action: catalog.reload },
-    {
-      label: 'Wiedergabe-Info',
-      action: () => {
-        backend
-          .info()
-          .then((text) => showToast(text, 8000))
-          .catch(() => showToast('Wiedergabe-Info nicht verfügbar'));
-      },
-    },
+  const settingsItems: SettingsItem[] = [
+    { label: 'Untertitel', value: prefs.subtitles ? 'An' : 'Aus', action: () => prefs.setSubtitles(!prefs.subtitles) },
     ...(backend.native
       ? [
           {
@@ -342,14 +391,6 @@ export default function TvApp() {
           },
         ]
       : []),
-    {
-      label: 'App beenden',
-      action: () => {
-        void backend.stop();
-        void backend.exit();
-      },
-    },
-    { label: 'Schließen', action: () => undefined },
   ];
 
   // ---------------------------------------------------------------- render
@@ -389,7 +430,7 @@ export default function TvApp() {
         <ChannelPanel
           service={service}
           groups={groups}
-          initialGroupId={groupId}
+          initialGroupId={panelGroup ?? groupId}
           currentUid={current?.uid ?? null}
           favorites={prefs.favorites}
           epg={epg}
@@ -437,13 +478,18 @@ export default function TvApp() {
         />
       )}
 
-      {layer === 'menu' && <MenuOverlay items={menuItems} onClose={closeLayer} />}
-
       {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} />}
 
-      {layer === 'settings' && (
-        <SettingsMenu subtitles={prefs.subtitles} onSubtitles={prefs.setSubtitles} onClose={() => setLayer('main')} />
+      {layer === 'recordings' && (
+        <RecordingsPanel
+          providers={catalog.providers}
+          onPlay={playRecordingItem}
+          onMainMenu={() => setLayer('main')}
+          onClose={closeLayer}
+        />
       )}
+
+      {layer === 'settings' && <SettingsMenu items={settingsItems} onClose={() => setLayer('main')} />}
 
       {layer === 'number' && (
         <NumberEntry

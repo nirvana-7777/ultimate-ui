@@ -4,12 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="cache channels">
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/bootstrap.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/bootstrap.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/catalogCache.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/catalogCache.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/ChannelPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/ChannelPanel.tsx" afterDir="false" />
-    </list>
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add main menu" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -83,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00176" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794863840962</created>
-      <option name="number" value="00176" />
-      <option name="presentableId" value="LOCAL-00176" />
-      <option name="project" value="LOCAL" />
-      <updated>1794863840962</updated>
-    </task>
-    <task id="LOCAL-00177" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794864390583</created>
-      <option name="number" value="00177" />
-      <option name="presentableId" value="LOCAL-00177" />
-      <option name="project" value="LOCAL" />
-      <updated>1794864390583</updated>
     </task>
     <task id="LOCAL-00178" summary="autoplay">
       <option name="closed" value="true" />
@@ -476,14 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796071159547</updated>
     </task>
-    <option name="localTasksCounter" value="225" />
+    <task id="LOCAL-00225" summary="cache channels">
+      <option name="closed" value="true" />
+      <created>1796073125896</created>
+      <option name="number" value="00225" />
+      <option name="presentableId" value="LOCAL-00225" />
+      <option name="project" value="LOCAL" />
+      <updated>1796073125896</updated>
+    </task>
+    <task id="LOCAL-00226" summary="add main menu">
+      <option name="closed" value="true" />
+      <created>1796118172223</created>
+      <option name="number" value="00226" />
+      <option name="presentableId" value="LOCAL-00226" />
+      <option name="project" value="LOCAL" />
+      <updated>1796118172223</updated>
+    </task>
+    <option name="localTasksCounter" value="227" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add provider parameter" />
     <MESSAGE value="change to react" />
     <MESSAGE value="change layout" />
     <MESSAGE value="fix playback" />
@@ -508,6 +502,7 @@
     <MESSAGE value="feedback tv" />
     <MESSAGE value="fixes bar" />
     <MESSAGE value="cache channels" />
-    <option name="LAST_COMMIT_MESSAGE" value="cache channels" />
+    <MESSAGE value="add main menu" />
+    <option name="LAST_COMMIT_MESSAGE" value="add main menu" />
   </component>
 </project>

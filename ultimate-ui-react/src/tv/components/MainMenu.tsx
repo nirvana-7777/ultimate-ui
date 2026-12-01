@@ -2,33 +2,42 @@ import { useState } from 'react';
 import { useRemote } from '../remote';
 import { clamp } from '../format';
 
-export type MainMenuTarget = 'channels' | 'recordings' | 'vod' | 'settings';
+export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'recordings' | 'vod' | 'settings';
 
-const ENTRIES: { id: MainMenuTarget; label: string }[] = [
+const ENTRIES: { id: MainMenuTarget; label: string; sub?: boolean }[] = [
   { id: 'channels', label: 'Kanäle' },
+  { id: 'favorites', label: 'Favoriten', sub: true },
+  { id: 'guide', label: 'Programmführer', sub: true },
   { id: 'recordings', label: 'Aufnahmen' },
   { id: 'vod', label: 'VOD' },
   { id: 'settings', label: 'Einstellungen' },
 ];
 
-/** Main menu: Channels, Recordings, VOD, Settings (always last). Opens with Left in the groups column. */
+/**
+ * The one main menu (Menu key, or Left on the groups column): a column at the left edge like the
+ * channel groups. Favourites and the programme guide hang under Channels; Settings is always last.
+ */
 export function MainMenu({ onSelect, onClose }: { onSelect(target: MainMenuTarget): void; onClose(): void }) {
   const [sel, setSel] = useState(0);
   useRemote((e) => {
     if (e.key === 'up') setSel((s) => clamp(s - 1, 0, ENTRIES.length - 1));
     else if (e.key === 'down') setSel((s) => clamp(s + 1, 0, ENTRIES.length - 1));
     else if (e.key === 'ok' || e.key === 'right') onSelect(ENTRIES[sel].id);
-    else if (e.key === 'back' || e.key === 'left') onClose();
+    else if (e.key === 'back' || e.key === 'left' || e.key === 'menu') onClose();
     return true;
   });
 
   return (
-    <div className="tv-menu" role="menu" aria-label="Hauptmenü">
-      <div className="tv-menu__card">
-        <h2>Hauptmenü</h2>
+    <div className="tv-panel tv-panel--menu" role="menu" aria-label="Hauptmenü">
+      <div className="tv-panel__groups is-active">
+        <div className="tv-panel__title">Menü</div>
         {ENTRIES.map((it, i) => (
-          <div key={it.id} className={`tv-menu__item ${i === sel ? 'is-selected' : ''}`} role="menuitem">
-            {it.label}
+          <div
+            key={it.id}
+            className={`tv-group tv-group--menu ${it.sub ? 'tv-group--sub' : ''} ${i === sel ? 'is-selected' : ''}`}
+            role="menuitem"
+          >
+            <span>{it.label}</span>
           </div>
         ))}
       </div>
@@ -36,18 +45,20 @@ export function MainMenu({ onSelect, onClose }: { onSelect(target: MainMenuTarge
   );
 }
 
-/** Deliberately small: one switch for now. OK toggles, Back returns to the main menu. */
-export function SettingsMenu({
-  subtitles,
-  onSubtitles,
-  onClose,
-}: {
-  subtitles: boolean;
-  onSubtitles(on: boolean): void;
-  onClose(): void;
-}) {
+export interface SettingsItem {
+  label: string;
+  /** Current value shown on the right (switches: An / Aus). */
+  value?: string;
+  action(): void;
+}
+
+/** Deliberately small. Up/Down select, OK changes, Back returns to the main menu. */
+export function SettingsMenu({ items, onClose }: { items: SettingsItem[]; onClose(): void }) {
+  const [sel, setSel] = useState(0);
   useRemote((e) => {
-    if (e.key === 'ok') onSubtitles(!subtitles);
+    if (e.key === 'up') setSel((s) => clamp(s - 1, 0, items.length - 1));
+    else if (e.key === 'down') setSel((s) => clamp(s + 1, 0, items.length - 1));
+    else if (e.key === 'ok') items[sel]?.action();
     else if (e.key === 'back' || e.key === 'left') onClose();
     return true;
   });
@@ -56,10 +67,12 @@ export function SettingsMenu({
     <div className="tv-menu" role="dialog" aria-label="Einstellungen">
       <div className="tv-menu__card">
         <h2>Einstellungen</h2>
-        <div className="tv-menu__item is-selected tv-menu__item--row" role="switch" aria-checked={subtitles}>
-          <span>Untertitel</span>
-          <strong>{subtitles ? 'An' : 'Aus'}</strong>
-        </div>
+        {items.map((it, i) => (
+          <div key={it.label} className={`tv-menu__item tv-menu__item--row ${i === sel ? 'is-selected' : ''}`}>
+            <span>{it.label}</span>
+            {it.value && <strong>{it.value}</strong>}
+          </div>
+        ))}
       </div>
     </div>
   );

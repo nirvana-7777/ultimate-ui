@@ -4,6 +4,7 @@ import { isCatchupEligible } from '@/lib/catchup';
 import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
 import type { TvBackend } from '../backend';
+import { useRecordActions } from '../recordings';
 import { useRemote } from '../remote';
 import { clamp, fmtRange, fmtTime } from '../format';
 import type { TimedProgram, TvEpg } from '../data';
@@ -62,6 +63,7 @@ export function Guide({
   const previewRef = useRef<HTMLDivElement>(null);
 
   const row = channels[chIdx];
+  const record = useRecordActions(row?.provider, onNotice);
   const rowProgs = (row && epg.programs(row)) || [];
   const sel = findAt(rowProgs, selMs);
 
@@ -108,7 +110,7 @@ export function Guide({
       if (isCatchupEligible(sel.program, row, new Date(now))) return onPlayCatchup(row, sel.program);
       return onNotice('Catchup für diese Sendung nicht verfügbar');
     }
-    onNotice('Diese Sendung hat noch nicht begonnen');
+    void record.toggle(row, sel.program);
   };
 
   useRemote((e) => {

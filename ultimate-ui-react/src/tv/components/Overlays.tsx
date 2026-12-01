@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRemote } from '../remote';
-import { clamp } from '../format';
 import type { PlaybackState } from '../data';
 import type { TvChannel } from '../types';
 
@@ -80,37 +79,6 @@ export function NumberEntry({
     <div className="tv-number">
       <div className="tv-number__digits">{digits}</div>
       <div className="tv-number__name">{match ? match.display_name : 'Kein Kanal mit dieser Nummer'}</div>
-    </div>
-  );
-}
-
-export interface MenuItem {
-  label: string;
-  action(): void;
-}
-
-export function MenuOverlay({ items, onClose }: { items: MenuItem[]; onClose(): void }) {
-  const [sel, setSel] = useState(0);
-  useRemote((e) => {
-    if (e.key === 'up') setSel((s) => clamp(s - 1, 0, items.length - 1));
-    else if (e.key === 'down') setSel((s) => clamp(s + 1, 0, items.length - 1));
-    else if (e.key === 'ok') {
-      onClose();
-      items[sel]?.action();
-    } else if (e.key === 'back' || e.key === 'menu') onClose();
-    return true;
-  });
-
-  return (
-    <div className="tv-menu" role="menu">
-      <div className="tv-menu__card">
-        <h2>Menü</h2>
-        {items.map((it, i) => (
-          <div key={it.label} className={`tv-menu__item ${i === sel ? 'is-selected' : ''}`} role="menuitem">
-            {it.label}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

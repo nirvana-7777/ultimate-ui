@@ -908,3 +908,65 @@ html.tv-mode body {
   justify-content: space-between;
   gap: 4rem;
 }
+
+.tv-panel--menu {
+  width: 36rem;
+}
+
+.tv-panel--menu .tv-panel__groups {
+  flex: 1;
+  padding-right: 3rem;
+}
+
+.tv-panel--menu .tv-panel__title {
+  margin-bottom: 1.6rem;
+}
+
+.tv-group--menu {
+  font-size: 2rem;
+  padding: 1.3rem 1.6rem;
+}
+
+.tv-group--sub {
+  margin-left: 2.4rem;
+  font-size: 1.7rem;
+}
+
+/* ------------------------------------------------------------------ buttons */
+
+.tv-button {
+  align-self: flex-start;
+  margin-top: 1.4rem;
+  padding: 1rem 2.4rem;
+  border-radius: 1rem;
+  background: var(--tv-accent-bg);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.tv-button.is-dim {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--tv-dim);
+}
+
+.tv-button.is-set {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.tv-rec-dot {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-right: 0.9rem;
+  border-radius: 50%;
+  background: var(--tv-live);
+}
+
+.tv-badge--rec {
+  background: var(--tv-live);
+}
+
+.tv-row__seen {
+  margin-left: 0.8rem;
+  color: var(--tv-dim);
+}

@@ -7,17 +7,25 @@
 - Video is ExoPlayer in a native view behind the transparent WebView, so the whole interface is HTML/CSS drawn over
   the picture: channel panel (groups: favourites, recently watched, all, per provider; now + progress), info banner,
   programme guide with the running channel in a corner preview, zapping (up/down, CH+/CH-), number entry, last
-  channel, favourites (long OK / yellow / red), catchup from the guide, menu (reload, change server, exit).
+  channel, favourites (long OK / yellow / red), catchup from the guide.
 - Remote keys the WebView does not deliver (CH+/-, Guide, Info, Menu, Back, colour keys) are forwarded by
-  `MainActivity` as plugin event `tvKey`. Not covered yet: audio/subtitle track selection, VOD, recordings.
+  `MainActivity` as plugin event `tvKey`. Not covered yet: audio track selection, VOD.
 - Behaviour: Left opens the channel list (channels only), Left again the groups, Right on the list opens the guide;
   short OK shows the info banner; choosing the channel that is already playing only shows the banner; no channel
   numbers or key legend on screen; catchup is shown by a symbol; the loading spinner only appears after 3 s.
-- Android TV navigation: Right while watching jumps straight back to the previously watched channel (Info still shows
-  the banner). Left in the groups column opens the main menu: Channels, Recordings, VOD, Settings (always last).
-  Recordings and VOD only show a notice on the TV for now. Settings is kept minimal: Subtitles, off by default
-  (before, ExoPlayer showed them whenever the stream marked a track as default); the choice is stored on the device
-  and sent to the native player (`setSubtitlesEnabled`).
+- Android TV navigation: Right while watching jumps straight back to the previously watched channel. There is one
+  main menu (Menu key, or Left on the groups column), drawn as a column like the groups: Channels, under it
+  Favourites and Programme guide, then Recordings, VOD and Settings (always last). The old options menu is gone:
+  the channel list refreshes itself in the background (every 6 h and after the TV woke up), the app exits with
+  Back twice, Info a second time shows the decoder info, "Server ändern" moved to Settings.
+- Settings (TV) are minimal: Subtitles, off by default (before, ExoPlayer showed them whenever the stream marked a
+  track as default), plus "Server ändern" in the app. The choice is stored on the device and sent to the native
+  player (`setSubtitlesEnabled`).
+- Recordings (TV): the EPG details of a future programme get a "Aufnehmen" button (OK; also in the guide) that plans
+  a one-shot timer through the provider's timer types; with a timer set the button says so and OK deletes it, and
+  the programme list marks it with "Rec". Recordings in the main menu: groups ("Alle Aufnahmen", then the providers
+  that have recordings), the recordings of the group, details with a Play button. Back leaves a recording and
+  returns to the channel. Not yet: resume position, deleting recordings, VOD.
 - Android TV launcher entry (LEANBACK_LAUNCHER) and a 320x180 banner, so the app shows as a TV tile, not a square icon.
 
 
