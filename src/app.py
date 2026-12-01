@@ -1121,7 +1121,9 @@ def _get_manifest_cached(provider: str, channel_id: str) -> Dict[str, Any]:
     with _manifest_cache_lock:
         _manifest_cache.pop(key, None)  # re-insert at the end: dict order = age
         _manifest_cache[key] = (data, time.time() + _MANIFEST_CACHE_TTL)
-        if len(_manifest_cache) > _MANIFEST_CACHE_MAX:  # bound memory on long-running workers
+        if (
+            len(_manifest_cache) > _MANIFEST_CACHE_MAX
+        ):  # bound memory on long-running workers
             now = time.time()
             for k in [k for k, v in _manifest_cache.items() if v[1] <= now]:
                 _manifest_cache.pop(k, None)
