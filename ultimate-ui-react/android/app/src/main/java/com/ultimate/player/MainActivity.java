@@ -1,7 +1,14 @@
 package com.ultimate.player;
 
+import android.app.UiModeManager;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.ViewGroup;
+import android.widget.ImageView;
 
 import androidx.activity.OnBackPressedCallback;
 
@@ -13,6 +20,14 @@ public class MainActivity extends BridgeActivity {
     /** Android TV UI active: remote keys and Back are forwarded to the web app. */
     private boolean tvRemote = false;
     private OnBackPressedCallback tvBack;
+
+    // ---- UltimateTV splash overlay (Android TV only) ----
+    private static final long SPLASH_MIN_MS = 2000;
+    private static final long SPLASH_MAX_MS = 10000;
+    private static final long SPLASH_FADE_MS = 400;
+    private final Handler splashHandler = new Handler(Looper.getMainLooper());
+    private ImageView splashView;
+    private long splashShownAt;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -28,6 +43,44 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, tvBack);
+
+        if (isTelevision()) showSplash();
+    }
+
+    private boolean isTelevision() {
+        UiModeManager uiMode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        return (uiMode != null && uiMode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+                || getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
+    /** Full-screen splash above the WebView until the web app reports it is ready (or the timeout hits). */
+    private void showSplash() {
+        splashView = new ImageView(this);
+        splashView.setImageResource(R.drawable.ultimate_splash);
+        splashView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        splashView.setBackgroundResource(R.color.ultimate_splash_bg);
+        splashView.setFocusable(false);
+        splashView.setClickable(false);
+        addContentView(splashView, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        splashShownAt = System.currentTimeMillis();
+        splashHandler.postDelayed(this::hideSplash, SPLASH_MAX_MS);
+    }
+
+    /** Fades the splash out, but never before SPLASH_MIN_MS so it does not just flicker. Safe to call repeatedly. */
+    void hideSplash() {
+        if (splashView == null) return;
+        long wait = SPLASH_MIN_MS - (System.currentTimeMillis() - splashShownAt);
+        if (wait > 0) {
+            splashHandler.postDelayed(this::hideSplash, wait);
+            return;
+        }
+        final ImageView view = splashView;
+        splashView = null;
+        splashHandler.removeCallbacksAndMessages(null);
+        view.animate().alpha(0f).setDuration(SPLASH_FADE_MS).withEndAction(() -> {
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        }).start();
     }
 
     void setTvRemote(boolean enabled) {

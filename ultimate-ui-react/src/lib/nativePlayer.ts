@@ -49,6 +49,8 @@ export interface NativePlayerPlugin {
   deviceInfo(): Promise<{ tv: boolean }>;
   setRemoteMode(options: { enabled: boolean }): Promise<void>;
   exitApp(): Promise<void>;
+  /** Android TV: fade out the native UltimateTV splash once the UI is ready. */
+  hideSplash(): Promise<void>;
   /** Subtitles of the embedded player: off by default, whatever the stream marks as default. */
   setSubtitlesEnabled(options: { enabled: boolean }): Promise<void>;
   /** Decoder in use (hardware or software), codec, size and dropped frames of the running stream. */

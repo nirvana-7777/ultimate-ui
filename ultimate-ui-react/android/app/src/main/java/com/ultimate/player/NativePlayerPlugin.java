@@ -120,6 +120,14 @@ public class NativePlayerPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The TV web app is ready: fade out the UltimateTV splash overlay. No-op on phones. */
+    @PluginMethod
+    public void hideSplash(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity instanceof MainActivity) activity.runOnUiThread(((MainActivity) activity)::hideSplash);
+        call.resolve();
+    }
+
     @PluginMethod
     public void exitApp(PluginCall call) {
         getActivity().finish();

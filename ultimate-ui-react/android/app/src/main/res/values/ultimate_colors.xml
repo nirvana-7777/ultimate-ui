@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Edge colour of the UltimateTV splash artwork. -->
+    <color name="ultimate_splash_bg">#090921</color>
+</resources>

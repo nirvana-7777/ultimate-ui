@@ -99,6 +99,11 @@ export default function TvApp() {
     };
   }, [reloadCatalog]);
 
+  // Native UltimateTV splash stays up until the channel list is loaded (or failed).
+  useEffect(() => {
+    if (!catalog.loading) void backend.hideSplash().catch(() => undefined);
+  }, [backend, catalog.loading]);
+
   useEffect(() => {
     void backend.setRemoteMode(true);
     const off = backend.onKey((key) => dispatchNativeKey(key));

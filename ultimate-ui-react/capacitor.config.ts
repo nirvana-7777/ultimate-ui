@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.ultimate.player',
-  appName: 'UltimatePlayer',
+  appName: 'UltimateTV',
   // Output of `npm run build:android` (relative asset paths; the Flask build in ../src/static/dist is not used).
   webDir: 'dist-android',
   server: {
