@@ -166,6 +166,20 @@ function ProgramDetail({
     meta.push({ cls: 'program-episode', text: program.episode_formatted });
   // Portraits go to the lane; everyone else stays in the text list.
   const people = lanePeople(program);
+
+  // Subtitle and meta badges sit on the hero's gradient when there is a hero, else in the text block.
+  const subtitleNode = program.subtitle ? <div className="tl-detail-subtitle">{program.subtitle}</div> : null;
+  const metaNode =
+    meta.length > 0 ? (
+      <div className="tl-meta">
+        {meta.map((m) => (
+          <span key={m.cls} className={m.cls} title={m.node ? m.text : undefined}>
+            {m.node ?? m.text}
+          </span>
+        ))}
+        {program.rating && <FskBadge rating={program.rating} />}
+      </div>
+    ) : null;
   const credits: [string, string][] = textCredits(program).map((c) => [c.label, c.value]);
   if (program.language) credits.push(['Sprache', program.language.toUpperCase()]);
   // EPG and event IDs are internal (timers use them); they are deliberately not shown.
@@ -182,20 +196,17 @@ function ProgramDetail({
               loading="lazy"
               onError={() => (heroSrc !== image ? setHeroOriginal(true) : setImgFailed(true))}
             />
+            {(subtitleNode || metaNode) && (
+              <div className="tl-hero-overlay">
+                {subtitleNode}
+                {metaNode}
+              </div>
+            )}
           </div>
         )}
-        <div className={showHero ? 'tl-detail-text has-hero' : 'tl-detail-text'}>
-          {program.subtitle && <div className="tl-detail-subtitle">{program.subtitle}</div>}
-          {meta.length > 0 && (
-            <div className="tl-meta">
-              {meta.map((m) => (
-                <span key={m.cls} className={m.cls} title={m.node ? m.text : undefined}>
-                  {m.node ?? m.text}
-                </span>
-              ))}
-              {program.rating && <FskBadge rating={program.rating} />}
-            </div>
-          )}
+        <div className="tl-detail-text">
+          {!showHero && subtitleNode}
+          {!showHero && metaNode}
           {program.description && <p className="tl-description">{program.description}</p>}
           {credits.length > 0 && (
             <dl className="tl-credits">
