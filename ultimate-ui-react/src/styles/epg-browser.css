@@ -363,8 +363,8 @@
   position: relative;
   width: 100%;
   max-width: 720px;
-  aspect-ratio: 16 / 9;
-  max-height: 240px;
+  aspect-ratio: 16 / 10;
+  max-height: 320px;
   overflow: hidden;
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: var(--bg-tertiary);
@@ -430,7 +430,7 @@
   .tl-day-header { padding: 8px 14px; }
   .tl-row .event-progress { padding-left: calc(14px + 46px + 10px); padding-right: 14px; }
   .tl-detail { padding: 2px 14px 14px; }
-  .tl-hero { max-height: 200px; }
+  .tl-hero { aspect-ratio: 3 / 2; max-height: 260px; }
   .tl-detail-text.has-hero { margin-top: -40px; }
   .timeline-header .timeline-date { max-width: 130px; }
 }

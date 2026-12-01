@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isCatchupEligible } from '@/lib/catchup';
+import { initials, lanePeople, type LanePerson } from '@/lib/people';
 import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
 import type { EPGService } from '@/services/epgService';
@@ -12,8 +13,11 @@ import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
 import { TvImage } from './TvImage';
 
-/** Must match .tv-details__pic width in tv.css. */
+/** Must match .tv-details__pic width (and its .has-people variant) in tv.css. */
 const PIC_WIDTH_REM = 44;
+const PIC_WIDTH_PEOPLE_REM = 36;
+/** Must match .tv-person__photo width in tv.css. */
+const PERSON_WIDTH_REM = 6.4;
 const PIC_DELAY_MS = 250;
 
 const DAY_MS = 86_400_000;
@@ -133,6 +137,8 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   const { programs, loading, failed, earlier, later } = useChannelProgramme(service, channel);
   const [selStart, setSelStart] = useState<number | null>(null);
   const record = useRecordActions(channel.provider, onNotice);
+  /** Index of the focused person in the details' person row; null while the list has the focus. */
+  const [personIdx, setPersonIdx] = useState<number | null>(null);
 
   // Start on the running programme (or the next one) as soon as data is there.
   useEffect(() => {
@@ -144,6 +150,9 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
 
   const idx = selStart === null ? -1 : Math.max(0, programs.findIndex((p) => p.start === selStart));
   const sel = idx >= 0 ? programs[idx] : null;
+  const people = useMemo(() => (sel ? lanePeople(sel.program) : []), [sel]);
+  // Another programme (or no people at all) always hands the focus back to the list.
+  useEffect(() => setPersonIdx(null), [selStart]);
 
   useEffect(() => {
     if (idx < 0) return;
@@ -168,7 +177,30 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   };
 
   useRemote((e) => {
+    // Person row: Left/Right walk through the people, everything else returns to the list.
+    if (personIdx !== null) {
+      switch (e.key) {
+        case 'left':
+          setPersonIdx(personIdx > 0 ? personIdx - 1 : null);
+          break;
+        case 'right':
+          setPersonIdx(Math.min(personIdx + 1, people.length - 1));
+          break;
+        case 'up':
+        case 'down':
+        case 'back':
+        case 'ok':
+          setPersonIdx(null);
+          break;
+        default:
+          break;
+      }
+      return true;
+    }
     switch (e.key) {
+      case 'right':
+        if (people.length > 0) setPersonIdx(0);
+        break;
       case 'left':
       case 'back':
         onBack();
@@ -246,7 +278,14 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
         </div>
       </div>
 
-      <ProgramDetails item={sel} channel={channel} now={now} timer={sel ? record.timerFor(sel.program) : undefined} />
+      <ProgramDetails
+        item={sel}
+        channel={channel}
+        now={now}
+        timer={sel ? record.timerFor(sel.program) : undefined}
+        people={people}
+        personIdx={personIdx}
+      />
     </>
   );
 }
@@ -279,20 +318,59 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   ) : null;
 }
 
+function PersonCard({ person, loadImage, focused }: { person: LanePerson; loadImage: boolean; focused: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [focused]);
+  const showImage = person.image !== '' && !failed;
+  return (
+    <li ref={ref} className={`tv-person ${focused ? 'is-focused' : ''}`}>
+      <div className="tv-person__photo">
+        {showImage ? (
+          loadImage && <TvImage url={person.image} widthRem={PERSON_WIDTH_REM} onFail={() => setFailed(true)} />
+        ) : (
+          <span className="tv-person__initials">{initials(person.name)}</span>
+        )}
+      </div>
+      <span className="tv-person__name">{person.name}</span>
+      <span className="tv-person__sub">{person.character || person.role}</span>
+    </li>
+  );
+}
+
+/** Cast and crew of the selected programme: portrait, name, character (or function). */
+function PersonRow({ people, focusIdx, loadImages }: { people: LanePerson[]; focusIdx: number | null; loadImages: boolean }) {
+  return (
+    <ul className="tv-people" aria-label="Mitwirkende">
+      {people.map((p, i) => (
+        <PersonCard key={p.key} person={p} loadImage={loadImages} focused={focusIdx === i} />
+      ))}
+    </ul>
+  );
+}
+
 /** Right-hand column: preview picture and everything known about the selected programme. */
 function ProgramDetails({
   item,
   channel,
   now,
   timer,
+  people,
+  personIdx,
 }: {
   item: TimedProgram | null;
   channel: TvChannel;
   now: number;
   timer?: TimerItem;
+  people: LanePerson[];
+  personIdx: number | null;
 }) {
   // The picture follows the selection a moment later, so holding Down does not fetch one per row.
   const picUrl = useDebounced(item?.program.image_url || item?.program.icon_url || '', PIC_DELAY_MS);
+  // Same for the portraits: they are only requested once the selection has settled.
+  const settled = useDebounced(item?.start ?? 0, PIC_DELAY_MS) === (item?.start ?? 0);
   if (!item) return <aside className="tv-details" />;
   const pr = item.program;
   const live = item.start <= now && now < item.end;
@@ -301,19 +379,21 @@ function ProgramDetails({
   const catchupOk = past && isCatchupEligible(pr, channel, new Date(now));
   const tags = [pr.category, pr.year, pr.country, pr.rating, pr.episode_formatted, ...techLabels(pr)].filter(Boolean);
   const cast = castText(pr);
-  const hint = live
+  const hasPeople = people.length > 0;
+  const action = live
     ? 'OK: Jetzt ansehen'
     : catchupOk
     ? 'OK: Aus dem Archiv abspielen'
     : past
     ? 'Kein Archiv für diese Sendung'
     : '';
+  const hint = hasPeople && personIdx === null ? [action, 'Rechts: Mitwirkende'].filter(Boolean).join(' · ') : action;
 
   return (
-    <aside className="tv-details">
+    <aside className={`tv-details ${hasPeople ? 'has-people' : ''}`}>
       {picUrl && (
         <div className="tv-details__pic">
-          <TvImage key={picUrl} url={picUrl} widthRem={PIC_WIDTH_REM} alt="" />
+          <TvImage key={picUrl} url={picUrl} widthRem={hasPeople ? PIC_WIDTH_PEOPLE_REM : PIC_WIDTH_REM} alt="" />
         </div>
       )}
       <h2 className="tv-details__title">{pr.title}</h2>
@@ -331,8 +411,14 @@ function ProgramDetails({
         </div>
       )}
       {pr.description && <p className="tv-details__desc">{pr.description}</p>}
-      <Fact label="Regie">{typeof pr.directors === 'string' ? pr.directors : ''}</Fact>
-      <Fact label="Besetzung">{cast}</Fact>
+      {hasPeople ? (
+        <PersonRow key={item.start} people={people} focusIdx={personIdx} loadImages={settled} />
+      ) : (
+        <>
+          <Fact label="Regie">{typeof pr.directors === 'string' ? pr.directors : ''}</Fact>
+          <Fact label="Besetzung">{cast}</Fact>
+        </>
+      )}
       {future && (
         <div className={`tv-button ${timer ? 'is-set' : ''}`}>
           <span className="tv-rec-dot" />
