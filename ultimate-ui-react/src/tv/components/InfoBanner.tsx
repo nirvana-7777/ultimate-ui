@@ -18,6 +18,7 @@ function BannerLogo({ channel }: { channel: TvChannel }) {
         url={channel.icon_url}
         widthRem={LOGO_WIDTH_REM}
         className="tv-banner__logo"
+        cache
         alt={channel.display_name}
         onFail={() => setFailed(true)}
       />

@@ -4,7 +4,17 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add main menu" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="icons">
+      <change beforePath="$PROJECT_DIR$/src/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable/tv_banner.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable/tv_banner.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ChannelLogo.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ChannelLogo.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/hooks/useRecordings.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/hooks/useRecordings.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/InfoBanner.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/InfoBanner.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/TvImage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/TvImage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,46 +88,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00178" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794864448501</created>
-      <option name="number" value="00178" />
-      <option name="presentableId" value="LOCAL-00178" />
-      <option name="project" value="LOCAL" />
-      <updated>1794864448501</updated>
-    </task>
-    <task id="LOCAL-00179" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794865738487</created>
-      <option name="number" value="00179" />
-      <option name="presentableId" value="LOCAL-00179" />
-      <option name="project" value="LOCAL" />
-      <updated>1794865738487</updated>
-    </task>
-    <task id="LOCAL-00180" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794866149755</created>
-      <option name="number" value="00180" />
-      <option name="presentableId" value="LOCAL-00180" />
-      <option name="project" value="LOCAL" />
-      <updated>1794866149755</updated>
-    </task>
-    <task id="LOCAL-00181" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794866609719</created>
-      <option name="number" value="00181" />
-      <option name="presentableId" value="LOCAL-00181" />
-      <option name="project" value="LOCAL" />
-      <updated>1794866609719</updated>
-    </task>
-    <task id="LOCAL-00182" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794866714854</created>
-      <option name="number" value="00182" />
-      <option name="presentableId" value="LOCAL-00182" />
-      <option name="project" value="LOCAL" />
-      <updated>1794866714854</updated>
     </task>
     <task id="LOCAL-00183" summary="autoplay">
       <option name="closed" value="true" />
@@ -471,17 +441,53 @@
       <option name="project" value="LOCAL" />
       <updated>1796118172223</updated>
     </task>
-    <option name="localTasksCounter" value="227" />
+    <task id="LOCAL-00227" summary="add main menu">
+      <option name="closed" value="true" />
+      <created>1796119943869</created>
+      <option name="number" value="00227" />
+      <option name="presentableId" value="LOCAL-00227" />
+      <option name="project" value="LOCAL" />
+      <updated>1796119943869</updated>
+    </task>
+    <task id="LOCAL-00228" summary="add person row to TV">
+      <option name="closed" value="true" />
+      <created>1796125880108</created>
+      <option name="number" value="00228" />
+      <option name="presentableId" value="LOCAL-00228" />
+      <option name="project" value="LOCAL" />
+      <updated>1796125880108</updated>
+    </task>
+    <task id="LOCAL-00229" summary="hero fade">
+      <option name="closed" value="true" />
+      <created>1796126607479</created>
+      <option name="number" value="00229" />
+      <option name="presentableId" value="LOCAL-00229" />
+      <option name="project" value="LOCAL" />
+      <updated>1796126607479</updated>
+    </task>
+    <task id="LOCAL-00230" summary="hero gradient">
+      <option name="closed" value="true" />
+      <created>1796127356427</created>
+      <option name="number" value="00230" />
+      <option name="presentableId" value="LOCAL-00230" />
+      <option name="project" value="LOCAL" />
+      <updated>1796127356427</updated>
+    </task>
+    <task id="LOCAL-00231" summary="icons">
+      <option name="closed" value="true" />
+      <created>1796132623500</created>
+      <option name="number" value="00231" />
+      <option name="presentableId" value="LOCAL-00231" />
+      <option name="project" value="LOCAL" />
+      <updated>1796132623500</updated>
+    </task>
+    <option name="localTasksCounter" value="232" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="change to react" />
-    <MESSAGE value="change layout" />
-    <MESSAGE value="fix playback" />
-    <MESSAGE value="autoplay" />
     <MESSAGE value="play drm streams" />
     <MESSAGE value="display epg attributes" />
     <MESSAGE value="add vod" />
@@ -503,6 +509,10 @@
     <MESSAGE value="fixes bar" />
     <MESSAGE value="cache channels" />
     <MESSAGE value="add main menu" />
-    <option name="LAST_COMMIT_MESSAGE" value="add main menu" />
+    <MESSAGE value="add person row to TV" />
+    <MESSAGE value="hero fade" />
+    <MESSAGE value="hero gradient" />
+    <MESSAGE value="icons" />
+    <option name="LAST_COMMIT_MESSAGE" value="icons" />
   </component>
 </project>

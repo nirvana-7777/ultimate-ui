@@ -7,6 +7,7 @@ import { cloudRecordings } from '@/services/recordingsService';
 import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
+import { prefetchImages } from '@/lib/imageCache';
 import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
 import type { TvChannel } from './types';
 
@@ -103,6 +104,8 @@ export function useTvCatalog(service: EPGService) {
         return;
       }
 
+      // Logos are kept on the device: fetched quietly after start, shown from there next time.
+      setTimeout(() => prefetchImages(channels.map((c) => c.icon_url)), 3000);
       const sig = catalogSignature(channels);
       writeCatalog({ providers, channels });
       if (sig === signature.current) {

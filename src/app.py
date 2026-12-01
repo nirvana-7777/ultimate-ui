@@ -1103,6 +1103,7 @@ def api_list_events(provider):
 _manifest_cache: Dict[Any, Any] = {}  # (provider, channel_id) -> (manifest, expiry_ts)
 _manifest_cache_lock = threading.Lock()
 _MANIFEST_CACHE_TTL = 60  # seconds
+_MANIFEST_CACHE_MAX = 512
 _MAX_DOWNLOAD_SECONDS = 24 * 3600
 
 
@@ -1118,11 +1119,15 @@ def _get_manifest_cached(provider: str, channel_id: str) -> Dict[str, Any]:
     data = get_ultimate_backend_client().get_manifest(provider, channel_id)
 
     with _manifest_cache_lock:
+        _manifest_cache.pop(key, None)  # re-insert at the end: dict order = age
         _manifest_cache[key] = (data, time.time() + _MANIFEST_CACHE_TTL)
-        if len(_manifest_cache) > 512:  # bound memory on long-running workers
+        if len(_manifest_cache) > _MANIFEST_CACHE_MAX:  # bound memory on long-running workers
             now = time.time()
             for k in [k for k, v in _manifest_cache.items() if v[1] <= now]:
                 _manifest_cache.pop(k, None)
+            # Still too many fresh entries: drop the oldest ones regardless of expiry.
+            while len(_manifest_cache) > _MANIFEST_CACHE_MAX:
+                _manifest_cache.pop(next(iter(_manifest_cache)), None)
     return data
 
 

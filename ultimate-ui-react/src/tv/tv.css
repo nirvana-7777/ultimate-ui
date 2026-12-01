@@ -28,8 +28,9 @@ html.tv-mode body {
 }
 
 .tv-root {
-  --tv-panel: rgba(7, 10, 19, 0.94);
-  --tv-panel-solid: #070a13;
+  /* Panels over the live picture. Lower the alpha for more video, raise it for more contrast. */
+  --tv-panel: rgba(7, 10, 19, 0.72);
+  --tv-panel-solid: rgba(7, 10, 19, 0.78);
   --tv-line: rgba(255, 255, 255, 0.12);
   --tv-dim: rgba(255, 255, 255, 0.62);
   --tv-accent: oklch(68% 0.17 250);
@@ -686,7 +687,7 @@ html.tv-mode body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.35);
 }
 
 .tv-menu__card {
@@ -717,7 +718,7 @@ html.tv-mode body {
 .tv-panel.has-epg {
   width: 120rem;
   padding-right: 0;
-  background: linear-gradient(90deg, var(--tv-panel) 0 75%, rgba(7, 10, 19, 0.9));
+  background: linear-gradient(90deg, var(--tv-panel) 0 75%, rgba(7, 10, 19, 0.7));
 }
 
 .tv-panel.has-epg .tv-panel__list {

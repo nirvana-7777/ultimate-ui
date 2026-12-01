@@ -72,7 +72,7 @@ export function NativeGate({ children }: { children: ReactNode }) {
   return (
     <div className="native-gate">
       <form className="native-gate__card" onSubmit={submit}>
-        <h2>Ultimate UI</h2>
+        <h2>UltimateTV</h2>
         {phase === 'loading' ? (
           <p>Verbinde mit {getServerUrl() || input} …</p>
         ) : (

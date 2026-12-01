@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV home-screen banner: the artwork is cropped to the full 16:9 canvas (no transparent
+     margin), so it fills the whole tile. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Dark fallback behind the full 16:9 banner artwork (my_logo.png). -->
     <item>
         <shape android:shape="rectangle">
             <solid android:color="#0A1128" />
@@ -8,7 +9,7 @@
     </item>
     <item>
         <bitmap
-            android:src="@drawable/my_logo"
+            android:src="@drawable/tv_banner_art"
             android:gravity="fill" />
     </item>
 </layer-list>

@@ -5,6 +5,7 @@ import {
   type RecordingProvider,
 } from '@/services/recordingsService';
 import type { RecordingItem, RecordingSource, TimerItem } from '@/lib/recordings';
+import { readRecordings, writeRecordings } from '@/lib/recordingsCache';
 
 const isAbort = (e: unknown) => (e as any)?.name === 'AbortError';
 const msg = (e: unknown) => (e as Error)?.message || 'Unbekannter Fehler';
@@ -28,6 +29,9 @@ export function useRecordingProviders() {
   return { providers, loading, reload: useCallback(() => setNonce((n) => n + 1), []) };
 }
 
+const targetsOf = <T,>(stored: (provider: string) => T[], targets: string[]): T[] =>
+  targets.flatMap((p) => stored(p));
+
 export interface FanOutResult<T> {
   items: T[];
   loading: boolean;
@@ -47,9 +51,11 @@ export function useFanOut<T>(
   enabled: boolean,
   targets: string[],
   fetchOne: (provider: string, signal: AbortSignal) => Promise<T[]>,
-  deps: unknown[]
+  deps: unknown[],
+  /** Last known items of a provider: shown while the fresh list loads and kept if the provider fails. */
+  stored?: (provider: string) => T[]
 ): FanOutResult<T> {
-  const [items, setItems] = useState<T[]>([]);
+  const [items, setItems] = useState<T[]>(() => (stored ? targetsOf(stored, targets) : []));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ provider: string; message: string }[]>([]);
@@ -66,6 +72,8 @@ export function useFanOut<T>(
       return;
     }
     const c = new AbortController();
+    // Stale-while-revalidate: what the device knows is on screen while the fresh list loads.
+    if (stored) setItems(targetsOf(stored, targets));
     setLoading(true);
     setError(null);
     Promise.allSettled(targets.map((p) => fetchOne(p, c.signal))).then((results) => {
@@ -74,7 +82,11 @@ export function useFanOut<T>(
       const bad: { provider: string; message: string }[] = [];
       results.forEach((r, i) => {
         if (r.status === 'fulfilled') ok.push(...r.value);
-        else if (!isAbort(r.reason)) bad.push({ provider: targets[i], message: msg(r.reason) });
+        else if (!isAbort(r.reason)) {
+          const known = stored?.(targets[i]) ?? [];
+          if (known.length) ok.push(...known); // unreachable provider: keep the last known list
+          else bad.push({ provider: targets[i], message: msg(r.reason) });
+        }
       });
       setItems(ok);
       setFailed(bad);
@@ -101,8 +113,13 @@ export function useRecordings(
   const res = useFanOut<RecordingItem>(
     ready,
     targets,
-    (p, signal) => recordingBackend(source).list(p, { signal }),
-    [source]
+    async (p, signal) => {
+      const list = await recordingBackend(source).list(p, { signal });
+      writeRecordings(source, p, list);
+      return list;
+    },
+    [source],
+    (p) => readRecordings(source, p)
   );
   const items = useMemo(
     () => [...res.items].sort((a, b) => (b.recordedAt?.getTime() ?? 0) - (a.recordedAt?.getTime() ?? 0)),
