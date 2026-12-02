@@ -396,12 +396,14 @@ function ProgramDetails({
 
   return (
     <aside className={`tv-details ${hasPeople ? 'has-people' : ''}`}>
-      {picUrl && (
+      {picUrl || pr.subtitle ? (
         <div className="tv-details__pic">
-          <TvImage key={picUrl} url={picUrl} widthRem={hasPeople ? PIC_WIDTH_PEOPLE_REM : PIC_WIDTH_REM} minPx={PIC_MIN_PX} alt="" />
+          {picUrl && (
+            <TvImage key={picUrl} url={picUrl} widthRem={hasPeople ? PIC_WIDTH_PEOPLE_REM : PIC_WIDTH_REM} minPx={PIC_MIN_PX} alt="" />
+          )}
+          {pr.subtitle && <div className="tv-details__sub">{pr.subtitle}</div>}
         </div>
-      )}
-      {pr.subtitle && <div className="tv-details__sub">{pr.subtitle}</div>}
+      ) : null}
       {tags.length > 0 && (
         <div className="tv-details__tags">
           {tags.map((t) => (
@@ -411,7 +413,7 @@ function ProgramDetails({
           ))}
         </div>
       )}
-      {pr.description && <AutoScrollText key={item.start} text={pr.description} className="tv-details__desc" />}
+      {pr.description && <AutoScrollText key={item.start} text={pr.description} className="tv-details__scroll" />}
       {hasPeople ? (
         <PersonRow key={item.start} people={people} focusIdx={personIdx} loadImages={settled} />
       ) : (
@@ -426,7 +428,7 @@ function ProgramDetails({
           {timer ? 'Aufnahme geplant' : 'Aufnehmen'}
         </div>
       )}
-      <div className="tv-details__hint">{action}</div>
+      {action && <div className="tv-details__hint">{action}</div>}
     </aside>
   );
 }

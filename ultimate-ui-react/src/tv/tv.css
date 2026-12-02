@@ -820,6 +820,7 @@ html.tv-mode body {
 }
 
 .tv-details__pic {
+  position: relative;
   width: 44rem;
   max-width: 100%;
   aspect-ratio: 16 / 9;
@@ -836,10 +837,26 @@ html.tv-mode body {
   object-fit: cover;
 }
 
+/* Episode title: bottom left over the picture; without a picture it is a plain line. */
 .tv-details__sub {
   margin-top: 1.4rem;
   font-weight: 700;
   font-size: 1.5rem;
+}
+
+.tv-details__pic .tv-details__sub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 3rem 1.4rem 1rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0));
+  text-shadow: 0 0.1rem 0.3rem rgba(0, 0, 0, 0.8);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .tv-details__tags {
@@ -857,20 +874,35 @@ html.tv-mode body {
   font-weight: 700;
 }
 
-/* Window of 7 lines (4 with people); longer texts scroll by themselves (AutoScrollText). */
 .tv-details__desc {
-  flex: 0 0 auto;
   margin: 1rem 0 0;
   color: rgba(255, 255, 255, 0.85);
   font-size: 1.4rem;
   line-height: 1.4;
-  max-height: calc(1.4rem * 1.4 * 7);
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.tv-details__desc > p {
-  margin: 0;
-  will-change: transform;
+/*
+ * Description of the programme details: a short window (5 lines, 3 with people) that scrolls
+ * by itself when the text is longer (AutoScrollText). It is the only part that gives way:
+ * down to 2 lines it shrinks so the people and the record button below always stay visible.
+ */
+.tv-details > * {
+  flex-shrink: 0;
+}
+
+.tv-details > .tv-details__scroll {
+  flex: 0 1 auto;
+  margin: 1rem 0 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.4rem;
+  line-height: 1.4;
+  min-height: calc(1.4rem * 1.4 * 2);
+  max-height: calc(1.4rem * 1.4 * 5);
+  overflow: hidden;
 }
 
 .tv-details__fact {
@@ -894,7 +926,11 @@ html.tv-mode body {
 }
 
 .tv-details.has-people .tv-details__desc {
-  max-height: calc(1.4rem * 1.4 * 4);
+  -webkit-line-clamp: 3;
+}
+
+.tv-details.has-people > .tv-details__scroll {
+  max-height: calc(1.4rem * 1.4 * 3);
 }
 
 .tv-people {
