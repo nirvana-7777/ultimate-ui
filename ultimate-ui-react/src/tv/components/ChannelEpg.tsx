@@ -34,6 +34,8 @@ const MAX_BACK_DAYS = 7;
 const ROWS_BEFORE = 3;
 const ROWS_AFTER = 11;
 const PAGE = 6;
+/** Next/previous day is fetched as soon as the drawn rows (plus this many) reach the end of the loaded data. */
+const PREFETCH_ROWS = 2;
 
 const startOfDay = (ms: number, offset = 0) => {
   const d = new Date(ms);
@@ -58,6 +60,9 @@ function useChannelProgramme(service: EPGService, channel: TvChannel) {
   const base = useRef(Date.now());
   const loaded = useRef(new Set<number>());
   const range = useRef({ lo: 0, hi: 1 });
+  /** Only one extra day is fetched at a time; `tick` re-runs the edge check once it has arrived. */
+  const busy = useRef(false);
+  const [tick, setTick] = useState(0);
   const [days, setDays] = useState<Map<number, TimedProgram[]>>(new Map());
   const [failed, setFailed] = useState(false);
   const [initial, setInitial] = useState(true);
@@ -96,15 +101,23 @@ function useChannelProgramme(service: EPGService, channel: TvChannel) {
   }, [load]);
 
   const earlier = useCallback(() => {
-    if (range.current.lo <= -maxBack) return;
+    if (busy.current || range.current.lo <= -maxBack) return;
+    busy.current = true;
     range.current.lo -= 1;
-    void load(range.current.lo);
+    void load(range.current.lo).finally(() => {
+      busy.current = false;
+      setTick((t) => t + 1);
+    });
   }, [load, maxBack]);
 
   const later = useCallback(() => {
-    if (range.current.hi >= MAX_AHEAD_DAYS) return;
+    if (busy.current || range.current.hi >= MAX_AHEAD_DAYS) return;
+    busy.current = true;
     range.current.hi += 1;
-    void load(range.current.hi);
+    void load(range.current.hi).finally(() => {
+      busy.current = false;
+      setTick((t) => t + 1);
+    });
   }, [load]);
 
   const programs = useMemo(() => {
@@ -122,7 +135,14 @@ function useChannelProgramme(service: EPGService, channel: TvChannel) {
     return out.sort((a, b) => a.start - b.start);
   }, [days]);
 
-  return { programs, loading: initial && programs.length === 0, failed: failed && programs.length === 0, earlier, later };
+  return {
+    programs,
+    loading: initial && programs.length === 0,
+    failed: failed && programs.length === 0,
+    earlier,
+    later,
+    tick,
+  };
 }
 
 interface Props {
@@ -141,7 +161,7 @@ interface Props {
  * Mounted only while it has the focus, so its key handler is always on top.
  */
 export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, onNotice, onBack }: Props) {
-  const { programs, loading, failed, earlier, later } = useChannelProgramme(service, channel);
+  const { programs, loading, failed, earlier, later, tick } = useChannelProgramme(service, channel);
   const [selStart, setSelStart] = useState<number | null>(null);
   const record = useRecordActions(channel.provider, onNotice);
   /** Index of the focused person in the details' person row; null while the list has the focus. */
@@ -163,9 +183,11 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
 
   useEffect(() => {
     if (idx < 0) return;
-    if (idx < 3) earlier();
-    if (idx > programs.length - 5) later();
-  }, [idx, programs.length, earlier, later]);
+    // Fetch the neighbouring day as soon as the rows that are drawn would run out of data,
+    // so the first programme of the next day is already there when it scrolls into view.
+    if (idx - ROWS_BEFORE - PREFETCH_ROWS <= 0) earlier();
+    if (idx + ROWS_AFTER + PREFETCH_ROWS >= programs.length - 1) later();
+  }, [idx, programs.length, tick, earlier, later]);
 
   const move = (to: number) => {
     const next = programs[clamp(to, 0, programs.length - 1)];

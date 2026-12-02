@@ -264,6 +264,9 @@ html.tv-mode body {
 .tv-banner__body {
   flex: 1;
   min-width: 0;
+  /* title, times and progress bar end at 80 % of the available width */
+  box-sizing: border-box;
+  padding-right: 20%;
 }
 
 .tv-banner__title {
