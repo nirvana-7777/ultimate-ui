@@ -4,16 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="icons">
-      <change beforePath="$PROJECT_DIR$/src/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable/tv_banner.xml" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/android/app/src/main/res/drawable/tv_banner.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ChannelLogo.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ChannelLogo.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/native/NativeGate.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/hooks/useRecordings.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/hooks/useRecordings.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/InfoBanner.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/InfoBanner.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/TvImage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/TvImage.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="epg details">
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -88,70 +80,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00183" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794867155941</created>
-      <option name="number" value="00183" />
-      <option name="presentableId" value="LOCAL-00183" />
-      <option name="project" value="LOCAL" />
-      <updated>1794867155941</updated>
-    </task>
-    <task id="LOCAL-00184" summary="autoplay">
-      <option name="closed" value="true" />
-      <created>1794867679380</created>
-      <option name="number" value="00184" />
-      <option name="presentableId" value="LOCAL-00184" />
-      <option name="project" value="LOCAL" />
-      <updated>1794867679380</updated>
-    </task>
-    <task id="LOCAL-00185" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794896711328</created>
-      <option name="number" value="00185" />
-      <option name="presentableId" value="LOCAL-00185" />
-      <option name="project" value="LOCAL" />
-      <updated>1794896711328</updated>
-    </task>
-    <task id="LOCAL-00186" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794940730122</created>
-      <option name="number" value="00186" />
-      <option name="presentableId" value="LOCAL-00186" />
-      <option name="project" value="LOCAL" />
-      <updated>1794940730122</updated>
-    </task>
-    <task id="LOCAL-00187" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794943601860</created>
-      <option name="number" value="00187" />
-      <option name="presentableId" value="LOCAL-00187" />
-      <option name="project" value="LOCAL" />
-      <updated>1794943601860</updated>
-    </task>
-    <task id="LOCAL-00188" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794943874109</created>
-      <option name="number" value="00188" />
-      <option name="presentableId" value="LOCAL-00188" />
-      <option name="project" value="LOCAL" />
-      <updated>1794943874109</updated>
-    </task>
-    <task id="LOCAL-00189" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794944189463</created>
-      <option name="number" value="00189" />
-      <option name="presentableId" value="LOCAL-00189" />
-      <option name="project" value="LOCAL" />
-      <updated>1794944189463</updated>
-    </task>
-    <task id="LOCAL-00190" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794950116642</created>
-      <option name="number" value="00190" />
-      <option name="presentableId" value="LOCAL-00190" />
-      <option name="project" value="LOCAL" />
-      <updated>1794950116642</updated>
     </task>
     <task id="LOCAL-00191" summary="play drm streams">
       <option name="closed" value="true" />
@@ -481,15 +409,77 @@
       <option name="project" value="LOCAL" />
       <updated>1796132623500</updated>
     </task>
-    <option name="localTasksCounter" value="232" />
+    <task id="LOCAL-00232" summary="add caches">
+      <option name="closed" value="true" />
+      <created>1796150194889</created>
+      <option name="number" value="00232" />
+      <option name="presentableId" value="LOCAL-00232" />
+      <option name="project" value="LOCAL" />
+      <updated>1796150194889</updated>
+    </task>
+    <task id="LOCAL-00233" summary="add caches">
+      <option name="closed" value="true" />
+      <created>1796150257545</created>
+      <option name="number" value="00233" />
+      <option name="presentableId" value="LOCAL-00233" />
+      <option name="project" value="LOCAL" />
+      <updated>1796150257545</updated>
+    </task>
+    <task id="LOCAL-00234" summary="add caches">
+      <option name="closed" value="true" />
+      <created>1796151005304</created>
+      <option name="number" value="00234" />
+      <option name="presentableId" value="LOCAL-00234" />
+      <option name="project" value="LOCAL" />
+      <updated>1796151005304</updated>
+    </task>
+    <task id="LOCAL-00235" summary="epg details">
+      <option name="closed" value="true" />
+      <created>1796200569027</created>
+      <option name="number" value="00235" />
+      <option name="presentableId" value="LOCAL-00235" />
+      <option name="project" value="LOCAL" />
+      <updated>1796200569027</updated>
+    </task>
+    <task id="LOCAL-00236" summary="epg details">
+      <option name="closed" value="true" />
+      <created>1796201439746</created>
+      <option name="number" value="00236" />
+      <option name="presentableId" value="LOCAL-00236" />
+      <option name="project" value="LOCAL" />
+      <updated>1796201439746</updated>
+    </task>
+    <task id="LOCAL-00237" summary="epg details">
+      <option name="closed" value="true" />
+      <created>1796202140950</created>
+      <option name="number" value="00237" />
+      <option name="presentableId" value="LOCAL-00237" />
+      <option name="project" value="LOCAL" />
+      <updated>1796202140950</updated>
+    </task>
+    <task id="LOCAL-00238" summary="epg details">
+      <option name="closed" value="true" />
+      <created>1796202669556</created>
+      <option name="number" value="00238" />
+      <option name="presentableId" value="LOCAL-00238" />
+      <option name="project" value="LOCAL" />
+      <updated>1796202669556</updated>
+    </task>
+    <task id="LOCAL-00239" summary="epg details">
+      <option name="closed" value="true" />
+      <created>1796203426253</created>
+      <option name="number" value="00239" />
+      <option name="presentableId" value="LOCAL-00239" />
+      <option name="project" value="LOCAL" />
+      <updated>1796203426254</updated>
+    </task>
+    <option name="localTasksCounter" value="240" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="play drm streams" />
-    <MESSAGE value="display epg attributes" />
     <MESSAGE value="add vod" />
     <MESSAGE value="add recordings" />
     <MESSAGE value="add epg_event_id" />
@@ -513,6 +503,8 @@
     <MESSAGE value="hero fade" />
     <MESSAGE value="hero gradient" />
     <MESSAGE value="icons" />
-    <option name="LAST_COMMIT_MESSAGE" value="icons" />
+    <MESSAGE value="add caches" />
+    <MESSAGE value="epg details" />
+    <option name="LAST_COMMIT_MESSAGE" value="epg details" />
   </component>
 </project>
