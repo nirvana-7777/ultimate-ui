@@ -920,11 +920,6 @@ html.tv-mode body {
   font-weight: 700;
 }
 
-/* Programme with portraits: smaller picture and shorter text make room for the person row. */
-.tv-details.has-people .tv-details__pic {
-  width: 36rem;
-}
-
 .tv-details.has-people .tv-details__desc {
   -webkit-line-clamp: 3;
 }

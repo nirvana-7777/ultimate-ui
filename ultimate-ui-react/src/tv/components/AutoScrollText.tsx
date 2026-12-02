@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 
 /** Pause before scrolling starts, at the end and after jumping back to the top (ms). */
 const WAIT_MS = 2000;
+/** Overflow up to this (rem) still counts as "fits". */
+const FIT_TOLERANCE_REM = 0.3;
 /** Scroll speed in rem per second (1 rem = 1/120 of the screen width). */
 const SPEED_REM_PER_S = 2.4;
 
@@ -35,9 +37,11 @@ export function AutoScrollText({ text, className }: Props) {
 
     const scroll = () => {
       // Measured each round: the window can change size (it gives way to the people row).
-      const max = el.scrollHeight - el.clientHeight;
-      if (max <= 1) return wait(scroll);
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const max = el.scrollHeight - el.clientHeight;
+      // A few pixels of overflow are only the leading of the last line (or rounding of the
+      // flex height): everything is readable, so nothing scrolls.
+      if (max <= FIT_TOLERANCE_REM * rem) return wait(scroll);
       const speed = SPEED_REM_PER_S * rem;
       let pos = el.scrollTop;
       let last = performance.now();

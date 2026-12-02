@@ -14,9 +14,8 @@ import { AutoScrollText } from './AutoScrollText';
 import { CatchupIcon } from './CatchupIcon';
 import { TvImage } from './TvImage';
 
-/** Must match .tv-details__pic width (and its .has-people variant) in tv.css. */
+/** Must match .tv-details__pic width in tv.css (the same with and without people). */
 const PIC_WIDTH_REM = 44;
-const PIC_WIDTH_PEOPLE_REM = 36;
 /** Must match .tv-person__photo width in tv.css. */
 const PERSON_WIDTH_REM = 6.4;
 /** Portraits are cropped to 3:4 and shown small: ask for a much larger source so they stay sharp. */
@@ -394,7 +393,7 @@ function ProgramDetails({
       {picUrl || pr.subtitle ? (
         <div className="tv-details__pic">
           {picUrl && (
-            <TvImage key={picUrl} url={picUrl} widthRem={hasPeople ? PIC_WIDTH_PEOPLE_REM : PIC_WIDTH_REM} minPx={PIC_MIN_PX} alt="" />
+            <TvImage key={picUrl} url={picUrl} widthRem={PIC_WIDTH_REM} minPx={PIC_MIN_PX} alt="" />
           )}
           {pr.subtitle && <div className="tv-details__sub">{pr.subtitle}</div>}
         </div>
