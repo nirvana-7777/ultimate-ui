@@ -886,9 +886,10 @@ html.tv-mode body {
 }
 
 /*
- * Description of the programme details: a short window (5 lines, 3 with people) that scrolls
- * by itself when the text is longer (AutoScrollText). It is the only part that gives way:
- * down to 2 lines it shrinks so the people and the record button below always stay visible.
+ * Description of the programme details (AutoScrollText). It is as tall as its text, but only
+ * as tall as the space left: it is the only part that gives way (down to 2 lines), so the
+ * people and the record button below always stay visible. Only a text that does not fit
+ * into that space scrolls by itself.
  */
 .tv-details > * {
   flex-shrink: 0;
@@ -901,7 +902,6 @@ html.tv-mode body {
   font-size: 1.4rem;
   line-height: 1.4;
   min-height: calc(1.4rem * 1.4 * 2);
-  max-height: calc(1.4rem * 1.4 * 5);
   overflow: hidden;
 }
 
@@ -929,9 +929,6 @@ html.tv-mode body {
   -webkit-line-clamp: 3;
 }
 
-.tv-details.has-people > .tv-details__scroll {
-  max-height: calc(1.4rem * 1.4 * 3);
-}
 
 .tv-people {
   flex: 0 0 auto;

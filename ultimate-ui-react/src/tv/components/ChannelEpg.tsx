@@ -386,13 +386,8 @@ function ProgramDetails({
   const tags = [pr.category, pr.year, pr.country, pr.rating, pr.episode_formatted, duration, ...techLabels(pr)].filter(Boolean);
   const cast = castText(pr);
   const hasPeople = people.length > 0;
-  const action = live
-    ? 'OK: Jetzt ansehen'
-    : catchupOk
-    ? 'OK: Aus dem Archiv abspielen'
-    : past
-    ? 'Kein Archiv für diese Sendung'
-    : '';
+  // Only a fact is shown here, no key hints: a past programme that cannot be played.
+  const note = past && !catchupOk ? 'Kein Archiv für diese Sendung' : '';
 
   return (
     <aside className={`tv-details ${hasPeople ? 'has-people' : ''}`}>
@@ -413,7 +408,7 @@ function ProgramDetails({
           ))}
         </div>
       )}
-      {pr.description && <AutoScrollText key={item.start} text={pr.description} className="tv-details__scroll" />}
+      {pr.description && <AutoScrollText key={`desc-${item.start}`} text={pr.description} className="tv-details__scroll" />}
       {hasPeople ? (
         <PersonRow key={item.start} people={people} focusIdx={personIdx} loadImages={settled} />
       ) : (
@@ -428,7 +423,7 @@ function ProgramDetails({
           {timer ? 'Aufnahme geplant' : 'Aufnehmen'}
         </div>
       )}
-      {action && <div className="tv-details__hint">{action}</div>}
+      {note && <div className="tv-details__hint">{note}</div>}
     </aside>
   );
 }
