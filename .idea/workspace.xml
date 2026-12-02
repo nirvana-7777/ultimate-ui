@@ -4,8 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="epg details">
-      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add preload">
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -80,22 +80,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00191" summary="play drm streams">
-      <option name="closed" value="true" />
-      <created>1794989337114</created>
-      <option name="number" value="00191" />
-      <option name="presentableId" value="LOCAL-00191" />
-      <option name="project" value="LOCAL" />
-      <updated>1794989337114</updated>
-    </task>
-    <task id="LOCAL-00192" summary="display epg attributes">
-      <option name="closed" value="true" />
-      <created>1794992828943</created>
-      <option name="number" value="00192" />
-      <option name="presentableId" value="LOCAL-00192" />
-      <option name="project" value="LOCAL" />
-      <updated>1794992828943</updated>
     </task>
     <task id="LOCAL-00193" summary="display epg attributes">
       <option name="closed" value="true" />
@@ -473,15 +457,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796203426254</updated>
     </task>
-    <option name="localTasksCounter" value="240" />
+    <task id="LOCAL-00240" summary="fix tar">
+      <option name="closed" value="true" />
+      <created>1796214402577</created>
+      <option name="number" value="00240" />
+      <option name="presentableId" value="LOCAL-00240" />
+      <option name="project" value="LOCAL" />
+      <updated>1796214402577</updated>
+    </task>
+    <task id="LOCAL-00241" summary="add preload">
+      <option name="closed" value="true" />
+      <created>1796214599805</created>
+      <option name="number" value="00241" />
+      <option name="presentableId" value="LOCAL-00241" />
+      <option name="project" value="LOCAL" />
+      <updated>1796214599805</updated>
+    </task>
+    <option name="localTasksCounter" value="242" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add vod" />
-    <MESSAGE value="add recordings" />
     <MESSAGE value="add epg_event_id" />
     <MESSAGE value="add character names" />
     <MESSAGE value="add flags" />
@@ -505,6 +503,8 @@
     <MESSAGE value="icons" />
     <MESSAGE value="add caches" />
     <MESSAGE value="epg details" />
-    <option name="LAST_COMMIT_MESSAGE" value="epg details" />
+    <MESSAGE value="fix tar" />
+    <MESSAGE value="add preload" />
+    <option name="LAST_COMMIT_MESSAGE" value="add preload" />
   </component>
 </project>

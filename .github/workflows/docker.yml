@@ -217,6 +217,12 @@ jobs:
           sarif_file: 'trivy-results.sarif'
           category: trivy
 
+      # Scans every lockfile in the repo (root package-lock.json = Capacitor tooling,
+      # ultimate-ui-react/package-lock.json = the web app). The production dependencies of
+      # the web app are already audited in `frontend-check`, so dev dependencies are skipped
+      # here. Known/accepted findings go into dependency-check-suppressions.xml, each with
+      # an `until` date so they are re-checked. Pin the action to a release tag or SHA when
+      # you have picked one (it follows `main` for now).
       - name: Run OWASP Dependency Check
         uses: dependency-check/Dependency-Check_Action@main
         if: github.event_name != 'pull_request'
@@ -224,11 +230,12 @@ jobs:
           project: 'ultimate-ui'
           path: '.'
           format: 'HTML'
+          out: 'reports'
           args: >
-            --enableExperimental
             --failOnCVSS 7
             --suppression /github/workspace/dependency-check-suppressions.xml
-            --scan src/
+            --nodeAuditSkipDevDependencies
+            --nodePackageSkipDevDependencies
 
       - name: Upload security reports
         uses: actions/upload-artifact@v7
@@ -238,7 +245,7 @@ jobs:
           path: |
             bandit-report.json
             semgrep.sarif
-            dependency-check-report.html
+            reports/dependency-check-report.html
 
   docker-build:
     needs: [ lint, test, frontend-check, security ]
