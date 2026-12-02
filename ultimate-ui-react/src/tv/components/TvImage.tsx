@@ -12,6 +12,8 @@ interface Props {
   url: string;
   /** Width the image is drawn at (rem); the provider is asked for exactly that many device pixels. */
   widthRem: number;
+  /** Never ask the provider for fewer device pixels than this (larger source, scaled down by the browser). */
+  minPx?: number;
   className?: string;
   alt?: string;
   /** Keep the image on the device (channel logos): shown from there, refreshed silently. */
@@ -25,9 +27,9 @@ interface Props {
  * back to the original URL if the scaled one fails, and reports a final failure.
  * Key it by URL: it keeps no state across different images.
  */
-export function TvImage({ url, widthRem, className, alt = '', cache = false, onFail }: Props) {
+export function TvImage({ url, widthRem, minPx = 0, className, alt = '', cache = false, onFail }: Props) {
   const [original, setOriginal] = useState(false);
-  const src = original ? url : sizedImageUrl(url, widthRem * pxPerRem());
+  const src = original ? url : sizedImageUrl(url, Math.max(widthRem * pxPerRem(), minPx));
   const cached = useCachedImage(cache ? src : undefined);
   const shown = cache ? cached : src;
   if (!shown) return null;

@@ -98,7 +98,8 @@ export function normalizeProgramFields(p: Program): void {
   p.subtitle = cleanText(p.subtitle) || cleanText(p.episode_name) || undefined;
   p.icon_url =
     cleanText(p.icon_url) || cleanText(p.icon) || cleanText(p.thumbnail_url) || undefined;
-  p.image_url = p.icon_url;
+  // image_url is the larger picture when the server sends one; the icon is only the fallback.
+  p.image_url = cleanText(p.image_url) || p.icon_url;
   p.category = cleanText(p.category) || undefined;
   p.rating = cleanText(p.rating) || undefined;
   p.country = cleanText(p.country) || undefined;

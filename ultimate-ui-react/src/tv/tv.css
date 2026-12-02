@@ -836,21 +836,10 @@ html.tv-mode body {
   object-fit: cover;
 }
 
-.tv-details__title {
-  margin: 1.4rem 0 0.3rem;
-  font-size: 2.4rem;
-  line-height: 1.15;
-}
-
 .tv-details__sub {
+  margin-top: 1.4rem;
   font-weight: 700;
   font-size: 1.5rem;
-}
-
-.tv-details__meta {
-  margin-top: 0.4rem;
-  color: var(--tv-dim);
-  font-size: 1.4rem;
 }
 
 .tv-details__tags {
@@ -868,15 +857,20 @@ html.tv-mode body {
   font-weight: 700;
 }
 
+/* Window of 7 lines (4 with people); longer texts scroll by themselves (AutoScrollText). */
 .tv-details__desc {
+  flex: 0 0 auto;
   margin: 1rem 0 0;
   color: rgba(255, 255, 255, 0.85);
   font-size: 1.4rem;
   line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 6;
-  -webkit-box-orient: vertical;
+  max-height: calc(1.4rem * 1.4 * 7);
   overflow: hidden;
+}
+
+.tv-details__desc > p {
+  margin: 0;
+  will-change: transform;
 }
 
 .tv-details__fact {
@@ -900,7 +894,7 @@ html.tv-mode body {
 }
 
 .tv-details.has-people .tv-details__desc {
-  -webkit-line-clamp: 3;
+  max-height: calc(1.4rem * 1.4 * 4);
 }
 
 .tv-people {
@@ -1022,6 +1016,19 @@ html.tv-mode body {
   background: var(--tv-accent-bg);
   font-size: 1.6rem;
   font-weight: 700;
+}
+
+.tv-button--small {
+  margin-top: 1rem;
+  padding: 0.6rem 1.6rem;
+  border-radius: 0.8rem;
+  font-size: 1.3rem;
+}
+
+.tv-button--small .tv-rec-dot {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: 0.7rem;
 }
 
 .tv-button.is-dim {

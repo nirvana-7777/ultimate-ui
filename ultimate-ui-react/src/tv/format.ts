@@ -9,7 +9,8 @@ export function fmtRange(start: number, end: number): string {
 
 export function fmtMinutes(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000));
-  return m >= 60 ? `${Math.floor(m / 60)} Std ${m % 60} Min` : `${m} Min`;
+  if (m < 60) return `${m} Min`;
+  return m % 60 === 0 ? `${m / 60} Std` : `${Math.floor(m / 60)} Std ${m % 60} Min`;
 }
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);

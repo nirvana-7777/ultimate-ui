@@ -6,10 +6,11 @@ import type { Program } from '@/lib/types';
 import type { EPGService } from '@/services/epgService';
 import { toTimed, type TimedProgram } from '../data';
 import type { TimerItem } from '@/lib/recordings';
-import { clamp, fmtMinutes, fmtRange, fmtTime } from '../format';
+import { clamp, fmtMinutes, fmtTime } from '../format';
 import { useRecordActions } from '../recordings';
 import { useRemote } from '../remote';
 import type { TvChannel } from '../types';
+import { AutoScrollText } from './AutoScrollText';
 import { CatchupIcon } from './CatchupIcon';
 import { TvImage } from './TvImage';
 
@@ -18,6 +19,10 @@ const PIC_WIDTH_REM = 44;
 const PIC_WIDTH_PEOPLE_REM = 36;
 /** Must match .tv-person__photo width in tv.css. */
 const PERSON_WIDTH_REM = 6.4;
+/** Portraits are cropped to 3:4 and shown small: ask for a much larger source so they stay sharp. */
+const PERSON_MIN_PX = 360;
+/** The preview picture is always requested in the larger size. */
+const PIC_MIN_PX = 1280;
 const PIC_DELAY_MS = 250;
 
 const DAY_MS = 86_400_000;
@@ -329,7 +334,7 @@ function PersonCard({ person, loadImage, focused }: { person: LanePerson; loadIm
     <li ref={ref} className={`tv-person ${focused ? 'is-focused' : ''}`}>
       <div className="tv-person__photo">
         {showImage ? (
-          loadImage && <TvImage url={person.image} widthRem={PERSON_WIDTH_REM} onFail={() => setFailed(true)} />
+          loadImage && <TvImage url={person.image} widthRem={PERSON_WIDTH_REM} minPx={PERSON_MIN_PX} onFail={() => setFailed(true)} />
         ) : (
           <span className="tv-person__initials">{initials(person.name)}</span>
         )}
@@ -377,7 +382,8 @@ function ProgramDetails({
   const past = item.end <= now;
   const future = item.start > now;
   const catchupOk = past && isCatchupEligible(pr, channel, new Date(now));
-  const tags = [pr.category, pr.year, pr.country, pr.rating, pr.episode_formatted, ...techLabels(pr)].filter(Boolean);
+  const duration = item.end > item.start ? fmtMinutes(item.end - item.start) : '';
+  const tags = [pr.category, pr.year, pr.country, pr.rating, pr.episode_formatted, duration, ...techLabels(pr)].filter(Boolean);
   const cast = castText(pr);
   const hasPeople = people.length > 0;
   const action = live
@@ -387,20 +393,15 @@ function ProgramDetails({
     : past
     ? 'Kein Archiv für diese Sendung'
     : '';
-  const hint = hasPeople && personIdx === null ? [action, 'Rechts: Mitwirkende'].filter(Boolean).join(' · ') : action;
 
   return (
     <aside className={`tv-details ${hasPeople ? 'has-people' : ''}`}>
       {picUrl && (
         <div className="tv-details__pic">
-          <TvImage key={picUrl} url={picUrl} widthRem={hasPeople ? PIC_WIDTH_PEOPLE_REM : PIC_WIDTH_REM} alt="" />
+          <TvImage key={picUrl} url={picUrl} widthRem={hasPeople ? PIC_WIDTH_PEOPLE_REM : PIC_WIDTH_REM} minPx={PIC_MIN_PX} alt="" />
         </div>
       )}
-      <h2 className="tv-details__title">{pr.title}</h2>
       {pr.subtitle && <div className="tv-details__sub">{pr.subtitle}</div>}
-      <div className="tv-details__meta">
-        {fmtRange(item.start, item.end)} · {fmtMinutes(item.end - item.start)}
-      </div>
       {tags.length > 0 && (
         <div className="tv-details__tags">
           {tags.map((t) => (
@@ -410,7 +411,7 @@ function ProgramDetails({
           ))}
         </div>
       )}
-      {pr.description && <p className="tv-details__desc">{pr.description}</p>}
+      {pr.description && <AutoScrollText key={item.start} text={pr.description} className="tv-details__desc" />}
       {hasPeople ? (
         <PersonRow key={item.start} people={people} focusIdx={personIdx} loadImages={settled} />
       ) : (
@@ -420,12 +421,12 @@ function ProgramDetails({
         </>
       )}
       {future && (
-        <div className={`tv-button ${timer ? 'is-set' : ''}`}>
+        <div className={`tv-button tv-button--small ${timer ? 'is-set' : ''}`}>
           <span className="tv-rec-dot" />
-          {timer ? 'Aufnahme geplant · OK zum Löschen' : 'Aufnehmen'}
+          {timer ? 'Aufnahme geplant' : 'Aufnehmen'}
         </div>
       )}
-      <div className="tv-details__hint">{hint}</div>
+      <div className="tv-details__hint">{action}</div>
     </aside>
   );
 }
