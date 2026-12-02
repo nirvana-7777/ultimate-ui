@@ -12,7 +12,8 @@ import { useRemote } from '../remote';
 import type { TvChannel } from '../types';
 import { AutoScrollText } from './AutoScrollText';
 import { CatchupIcon } from './CatchupIcon';
-import { TvImage } from './TvImage';
+import { imageSrc, TvImage } from './TvImage';
+import { usePreloadImages } from '../preload';
 
 /** Must match .tv-details__pic width in tv.css (the same with and without people). */
 const PIC_WIDTH_REM = 44;
@@ -22,6 +23,8 @@ const PERSON_WIDTH_REM = 6.4;
 const PERSON_MIN_PX = 360;
 /** The preview picture is always requested in the larger size. */
 const PIC_MIN_PX = 1280;
+/** Portraits per programme that are loaded in advance (the row shows about four at a time). */
+const PRELOAD_PEOPLE = 6;
 const PIC_DELAY_MS = 250;
 
 const DAY_MS = 86_400_000;
@@ -232,6 +235,25 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
 
   const first = Math.max(0, idx - ROWS_BEFORE);
   const shown = idx < 0 ? [] : programs.slice(first, first + ROWS_BEFORE + ROWS_AFTER);
+
+  // Pictures and portraits of the visible rows, quietly loaded in advance (nearest to the selection first).
+  const preload = useMemo(() => {
+    if (idx < 0) return [];
+    const urls: string[] = [];
+    const near = shown
+      .map((p, i) => ({ p, d: first + i - idx }))
+      .filter(({ d }) => d !== 0) // the selected one is loaded by the details themselves
+      .sort((a, b) => Math.abs(a.d) - Math.abs(b.d) || b.d - a.d);
+    for (const { p } of near) {
+      const pic = p.program.image_url || p.program.icon_url;
+      if (pic) urls.push(imageSrc(pic, PIC_WIDTH_REM, PIC_MIN_PX));
+      for (const person of lanePeople(p.program).slice(0, PRELOAD_PEOPLE)) {
+        if (person.image) urls.push(imageSrc(person.image, PERSON_WIDTH_REM, PERSON_MIN_PX));
+      }
+    }
+    return urls;
+  }, [shown, first, idx]);
+  usePreloadImages(preload);
 
   return (
     <>

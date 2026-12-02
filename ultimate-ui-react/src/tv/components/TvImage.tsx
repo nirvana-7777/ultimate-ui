@@ -8,6 +8,11 @@ export function pxPerRem(): number {
   return rem * (window.devicePixelRatio || 1);
 }
 
+/** The URL TvImage asks for first. Preloading uses it too, so the browser's cache is hit. */
+export function imageSrc(url: string, widthRem: number, minPx = 0): string {
+  return sizedImageUrl(url, Math.max(widthRem * pxPerRem(), minPx));
+}
+
 interface Props {
   url: string;
   /** Width the image is drawn at (rem); the provider is asked for exactly that many device pixels. */
@@ -29,7 +34,7 @@ interface Props {
  */
 export function TvImage({ url, widthRem, minPx = 0, className, alt = '', cache = false, onFail }: Props) {
   const [original, setOriginal] = useState(false);
-  const src = original ? url : sizedImageUrl(url, Math.max(widthRem * pxPerRem(), minPx));
+  const src = original ? url : imageSrc(url, widthRem, minPx);
   const cached = useCachedImage(cache ? src : undefined);
   const shown = cache ? cached : src;
   if (!shown) return null;
