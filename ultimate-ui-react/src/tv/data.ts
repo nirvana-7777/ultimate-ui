@@ -11,6 +11,7 @@ import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
 import { prefetchImages } from '@/lib/imageCache';
 import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
+import type { AudioQuality } from '@/lib/nativePlayer';
 import type { TvChannel } from './types';
 
 // ------------------------------------------------------------------ clock
@@ -144,6 +145,8 @@ const FAV_KEY = 'ultimate.tv.favorites';
 const RECENT_KEY = 'ultimate.tv.recent';
 const LAST_KEY = 'ultimate.tv.last';
 const SUBTITLES_KEY = 'ultimate.tv.subtitles';
+const AUDIO_LANG_KEY = 'ultimate.tv.audioLang';
+const AUDIO_QUALITY_KEY = 'ultimate.tv.audioQuality';
 const RECENT_MAX = 20;
 
 function readList(key: string): string[] {
@@ -189,6 +192,33 @@ export function useTvPrefs() {
     writeValue(SUBTITLES_KEY, on ? '1' : '0');
   }, []);
 
+  /** Preferred audio language ('' = automatic) and quality: the player starts every stream with them. */
+  const [audioLang, setAudioLangState] = useState(() => {
+    try {
+      return localStorage.getItem(AUDIO_LANG_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [audioQuality, setAudioQualityState] = useState<AudioQuality>(() => {
+    try {
+      const v = localStorage.getItem(AUDIO_QUALITY_KEY);
+      return v === 'stereo' || v === 'ac3' ? v : 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+
+  const setAudioLang = useCallback((code: string) => {
+    setAudioLangState(code);
+    writeValue(AUDIO_LANG_KEY, code);
+  }, []);
+
+  const setAudioQuality = useCallback((quality: AudioQuality) => {
+    setAudioQualityState(quality);
+    writeValue(AUDIO_QUALITY_KEY, quality);
+  }, []);
+
   const toggleFavorite = useCallback((uid: string): boolean => {
     let added = false;
     setFavorites((cur) => {
@@ -212,7 +242,19 @@ export function useTvPrefs() {
     });
   }, []);
 
-  return { favorites, recent, lastUid, subtitles, setSubtitles, toggleFavorite, markWatched };
+  return {
+    favorites,
+    recent,
+    lastUid,
+    subtitles,
+    setSubtitles,
+    audioLang,
+    setAudioLang,
+    audioQuality,
+    setAudioQuality,
+    toggleFavorite,
+    markWatched,
+  };
 }
 
 // -------------------------------------------------------------------- EPG

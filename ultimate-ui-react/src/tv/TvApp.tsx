@@ -9,22 +9,28 @@ import {
   useTvCatalog,
   useTvEpg,
   useTvPlayback,
+  toTimed,
   useTvPrefs,
 } from './data';
 import { dispatchNativeKey, installRemote, useRemote } from './remote';
+import { useTransport } from './transport';
+import { AUDIO_LANGUAGES, AUDIO_QUALITIES } from './tracks';
 import { ChannelPanel } from './components/ChannelPanel';
 import { Guide } from './components/Guide';
+import { ContextMenu, type ContextInfo } from './components/ContextMenu';
 import { InfoBanner } from './components/InfoBanner';
 import { MainMenu, SettingsMenu, type MainMenuTarget, type SettingsItem } from './components/MainMenu';
 import { NumberEntry, VideoStatus } from './components/Overlays';
+import { TransportBar, type TransportKind } from './components/TransportBar';
 import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
 import type { RecordingItem } from '@/lib/recordings';
+import type { NativeTracks } from '@/lib/nativePlayer';
 import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'settings' | 'number';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'settings' | 'number' | 'context';
 
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
@@ -65,6 +71,8 @@ export default function TvApp() {
   const [toast, setToast] = useState<string | null>(null);
   /** Channel picked by zapping but not yet started (rapid zapping only starts the last one). */
   const [pending, setPending] = useState<TvChannel | null>(null);
+  /** Audio and subtitle tracks for the context menu (null until the player has reported them). */
+  const [tracks, setTracks] = useState<NativeTracks | null>(null);
 
   const bannerTimer = useRef<number>();
   const toastTimer = useRef<number>();
@@ -73,6 +81,8 @@ export default function TvApp() {
   const exitTimer = useRef<number>();
   const started = useRef(false);
   const previousUid = useRef<string | null>(null);
+  /** A paused catchup / recording keeps its transport bar on screen. */
+  const keepBanner = useRef(false);
 
   // ------------------------------------------------------------- plumbing
 
@@ -82,6 +92,11 @@ export default function TvApp() {
   useEffect(() => {
     void backend.setSubtitles(prefs.subtitles).catch(() => undefined);
   }, [backend, prefs.subtitles]);
+
+  // Preferred audio language and quality: the native player starts every stream with them.
+  useEffect(() => {
+    void backend.setAudioPreferences(prefs.audioLang, prefs.audioQuality).catch(() => undefined);
+  }, [backend, prefs.audioLang, prefs.audioQuality]);
 
   const { reload: reloadCatalog } = catalog;
   useEffect(() => {
@@ -124,7 +139,9 @@ export default function TvApp() {
   const showBanner = useCallback(() => {
     setBannerOn(true);
     window.clearTimeout(bannerTimer.current);
-    bannerTimer.current = window.setTimeout(() => setBannerOn(false), BANNER_MS);
+    bannerTimer.current = window.setTimeout(() => {
+      if (!keepBanner.current) setBannerOn(false);
+    }, BANNER_MS);
   }, []);
 
   // ----------------------------------------------------------- channel data
@@ -154,6 +171,16 @@ export default function TvApp() {
   }, [groups, groupId, channels]);
 
   const current = playback.state.channel;
+
+  /** Catchup, recording or event: everything that is not the live picture of a channel. */
+  const nonLive = !!(playback.state.catchup || playback.state.recording || playback.state.event);
+  const transport = useTransport(
+    backend,
+    nonLive,
+    bannerOn,
+    `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}`
+  );
+  keepBanner.current = nonLive && transport.status?.playing === false;
 
   // ------------------------------------------------------------- actions
 
@@ -221,6 +248,66 @@ export default function TvApp() {
       showToast(added ? `${channel.display_name} zu Favoriten hinzugefügt` : `${channel.display_name} aus Favoriten entfernt`);
     },
     [prefs, showToast]
+  );
+
+  /** Stop / Back on a catchup, recording or event: back to the live channel that was on. */
+  const backToLive = useCallback(() => {
+    const channel = stateRef.current.channel;
+    if (channel) play(channel);
+  }, [play]);
+
+  const seekBy = useCallback(
+    (direction: 1 | -1) => {
+      if (transport.seek(direction)) showBanner();
+      else showToast('Springen ist bei diesem Stream nicht möglich');
+    },
+    [transport, showBanner, showToast]
+  );
+
+  const togglePause = useCallback(() => {
+    showBanner();
+    void transport.toggle();
+  }, [transport, showBanner]);
+
+  const refreshTracks = useCallback(() => {
+    backend
+      .tracks()
+      .then(setTracks)
+      .catch(() => setTracks({ audio: [], text: [], textEnabled: false }));
+  }, [backend]);
+
+  const openContext = useCallback(() => {
+    setTracks(null);
+    setBannerOn(false);
+    setLayer('context');
+  }, []);
+
+  // The context menu asks the player for its tracks, and once more shortly after (they can arrive late).
+  useEffect(() => {
+    if (layer !== 'context') return;
+    refreshTracks();
+    const t = window.setTimeout(refreshTracks, 1500);
+    return () => window.clearTimeout(t);
+  }, [layer, refreshTracks]);
+
+  const chooseAudio = useCallback(
+    (index: number) => {
+      void backend
+        .selectAudio(index)
+        .catch(() => showToast('Audiospur konnte nicht gewählt werden'))
+        .finally(refreshTracks);
+    },
+    [backend, refreshTracks, showToast]
+  );
+
+  const chooseText = useCallback(
+    (index: number) => {
+      void backend
+        .selectText(index)
+        .catch(() => showToast('Untertitel konnten nicht gewählt werden'))
+        .finally(refreshTracks);
+    },
+    [backend, refreshTracks, showToast]
   );
 
   // First start: resume the last channel.
@@ -342,15 +429,39 @@ export default function TvApp() {
           return true;
         case 'ok':
           if (playback.state.status === 'error') playback.retry();
+          else if (nonLive) togglePause();
           else showBanner();
           return true;
+        case 'okLong':
+          openContext();
+          return true;
         case 'left':
+          if (nonLive) {
+            seekBy(-1);
+            return true;
+          }
           setPanelGroup(null);
           setLayer('panel');
           return true;
         case 'right':
-          switchToLast();
+          if (nonLive) seekBy(1);
+          else switchToLast();
           return true;
+        case 'rewind':
+          if (nonLive) seekBy(-1);
+          return nonLive;
+        case 'fastForward':
+          if (nonLive) seekBy(1);
+          return nonLive;
+        case 'playPause':
+          if (nonLive) togglePause();
+          return nonLive;
+        case 'stop':
+          if (nonLive) {
+            transport.flashButton('stop');
+            backToLive();
+          }
+          return nonLive;
         case 'info':
           // Info once: banner. Info again while it shows: decoder / playback details.
           if (bannerOn) showPlaybackInfo();
@@ -364,7 +475,6 @@ export default function TvApp() {
           return true;
         case 'red':
         case 'yellow':
-        case 'okLong':
           if (current) toggleFavorite(current);
           return true;
         case 'lastChannel':
@@ -375,9 +485,9 @@ export default function TvApp() {
           setLayer('number');
           return true;
         case 'back':
-          if ((playback.state.recording || playback.state.event) && playback.state.channel) {
-            // Leaving a recording or an event returns to the channel that was on.
-            void playChannel(playback.state.channel);
+          if (nonLive && playback.state.channel) {
+            // Leaving a catchup, a recording or an event returns to the channel that was on.
+            backToLive();
           } else if (bannerOn) {
             setBannerOn(false);
           } else if (exitArmed.current) {
@@ -399,8 +509,23 @@ export default function TvApp() {
     { modal: false, active: layer === 'none' }
   );
 
+  const langIdx = Math.max(0, AUDIO_LANGUAGES.findIndex((l) => l.code === prefs.audioLang));
+  const qualityIdx = Math.max(0, AUDIO_QUALITIES.findIndex((q) => q.value === prefs.audioQuality));
+
   const settingsItems: SettingsItem[] = [
     { label: 'Untertitel', value: prefs.subtitles ? 'An' : 'Aus', action: () => prefs.setSubtitles(!prefs.subtitles) },
+    {
+      label: 'Bevorzugte Sprache',
+      value: AUDIO_LANGUAGES.find((l) => l.code === prefs.audioLang)?.label ?? prefs.audioLang,
+      action: () => prefs.setAudioLang(AUDIO_LANGUAGES[(langIdx + 1) % AUDIO_LANGUAGES.length].code),
+      previous: () => prefs.setAudioLang(AUDIO_LANGUAGES[(langIdx - 1 + AUDIO_LANGUAGES.length) % AUDIO_LANGUAGES.length].code),
+    },
+    {
+      label: 'Audioqualität',
+      value: AUDIO_QUALITIES[qualityIdx].label,
+      action: () => prefs.setAudioQuality(AUDIO_QUALITIES[(qualityIdx + 1) % AUDIO_QUALITIES.length].value),
+      previous: () => prefs.setAudioQuality(AUDIO_QUALITIES[(qualityIdx - 1 + AUDIO_QUALITIES.length) % AUDIO_QUALITIES.length].value),
+    },
     ...(backend.native
       ? [
           {
@@ -419,6 +544,23 @@ export default function TvApp() {
   // ---------------------------------------------------------------- render
 
   const shown = pending ?? current;
+
+  const st = playback.state;
+  const transportKind: TransportKind = st.recording ? 'recording' : st.event ? 'event' : 'catchup';
+  const transportTitle = st.recording?.title ?? st.event?.title ?? st.catchup?.title ?? '';
+  const transportMeta = st.recording
+    ? (st.recording.channelName ?? '')
+    : st.event
+      ? [st.event.subtitle, st.event.channel].filter(Boolean).join(' · ')
+      : [st.channel?.display_name, st.catchup?.start_time_local].filter(Boolean).join(' · ');
+
+  // The programme the context menu describes: the catchup programme, or what runs on the channel now.
+  const contextItem = st.catchup ? toTimed([st.catchup])[0] ?? null : st.recording || st.event || !current ? null : epg.nowNext(current, now).now;
+  const contextInfo: ContextInfo | null = st.recording
+    ? { title: st.recording.title, subtitle: [st.recording.episodeName, st.recording.channelName].filter(Boolean).join(' · '), description: st.recording.plot }
+    : st.event
+      ? { title: st.event.title, subtitle: st.event.subtitle || st.event.channel, description: st.event.description }
+      : null;
 
   return (
     <div className="tv-root">
@@ -440,8 +582,19 @@ export default function TvApp() {
 
       {!catalog.loading && !catalog.error && <VideoStatus state={playback.state} />}
 
+      <TransportBar
+        visible={nonLive && bannerOn && layer === 'none'}
+        kind={transportKind}
+        title={transportTitle}
+        meta={transportMeta}
+        channel={st.catchup ? st.channel : null}
+        status={transport.status}
+        positionMs={transport.positionMs}
+        flash={transport.flash}
+      />
+
       <InfoBanner
-        visible={bannerOn && layer === 'none'}
+        visible={!nonLive && bannerOn && layer === 'none'}
         channel={shown}
         catchup={pending ? null : playback.state.catchup}
         favorite={!!shown && prefs.favorites.includes(shown.uid)}
@@ -497,6 +650,19 @@ export default function TvApp() {
           }}
           onToggleFavorite={toggleFavorite}
           onNotice={showToast}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'context' && (
+        <ContextMenu
+          channel={st.recording || st.event ? null : current}
+          item={contextItem}
+          info={contextInfo}
+          tracks={tracks}
+          now={now}
+          onSelectAudio={chooseAudio}
+          onSelectText={chooseText}
           onClose={closeLayer}
         />
       )}

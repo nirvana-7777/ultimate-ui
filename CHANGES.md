@@ -9,7 +9,7 @@
   programme guide with the running channel in a corner preview, zapping (up/down, CH+/CH-), number entry, last
   channel, favourites (long OK / yellow / red), catchup from the guide.
 - Remote keys the WebView does not deliver (CH+/-, Guide, Info, Menu, Back, colour keys) are forwarded by
-  `MainActivity` as plugin event `tvKey`. Not covered yet: audio track selection, VOD.
+  `MainActivity` as plugin event `tvKey`. Not covered yet: VOD.
 - Behaviour: Left opens the channel list (channels only), Left again the groups, Right on the list opens the guide;
   short OK shows the info banner; choosing the channel that is already playing only shows the banner; no channel
   numbers or key legend on screen; catchup is shown by a symbol; the loading spinner only appears after 3 s.
@@ -35,6 +35,21 @@
 
 
 ## Added
+- Android TV playback controls: catchup, recordings and events get a transport bar instead of the info banner (what
+  plays, position / remaining time, progress with knob, Stop / Rewind / Play-Pause / Forward). Left / Right (and the
+  remote's rewind / fast-forward keys) seek; presses in quick succession pile up into one seek and the step grows
+  (10 s, 30 s, 1 min, 2 min); OK and the play/pause key pause (the bar stays while paused); Stop and Back return to
+  the live channel (Back on a catchup now does too). Left / Right keep their old meaning while watching live.
+  Native: `playerStatus`, `embeddedPlayPause`, `embeddedSeekTo`.
+- Android TV context menu (long OK, live or not): programme details as in the channel list on the left, on the right
+  the audio track (only with more than one) and subtitles (only if the stream has any). A choice applies to the
+  running stream only; the next stream starts with the settings again. Native: `getTracks`, `selectAudioTrack`,
+  `selectTextTrack`. Long OK no longer toggles the favourite while watching (red / yellow still do; long OK in the
+  channel list and the guide is unchanged).
+- Android TV settings: "Bevorzugte Sprache" and "Audioqualität" (automatic / stereo / surround AC-3), applied to
+  every stream by ExoPlayer (preferred audio language; max. 2 channels, or AC-3 / E-AC-3 first). Native:
+  `setAudioPreferences`.
+- Favourite star in the channel list and the guide is smaller.
 - Android (Capacitor) build: `npm run android:sync` in `ultimate-ui-react/` builds the SPA with relative asset
   paths into `dist-android/` (`vite build --mode android`) and copies it into `android/`. The Flask build
   (`npm run build`, `src/static/dist`) is unchanged.

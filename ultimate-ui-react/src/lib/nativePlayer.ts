@@ -30,6 +30,48 @@ export interface PlaybackInfo {
   droppedFrames: number;
 }
 
+/** Position and state of the embedded player (durationMs -1 = unknown). */
+export interface PlayerStatus {
+  positionMs: number;
+  durationMs: number;
+  playing: boolean;
+  seekable: boolean;
+  live: boolean;
+}
+
+export interface NativeAudioTrack {
+  /** Position in this list; what selectAudioTrack() expects. */
+  index: number;
+  language: string;
+  label: string;
+  /** Channel count, -1 = unknown. */
+  channels: number;
+  codec: string;
+  bitrate: number;
+  /** Audio description for the visually impaired. */
+  descriptive: boolean;
+  selected: boolean;
+}
+
+export interface NativeTextTrack {
+  index: number;
+  language: string;
+  label: string;
+  forced: boolean;
+  hearingImpaired: boolean;
+  selected: boolean;
+}
+
+export interface NativeTracks {
+  audio: NativeAudioTrack[];
+  text: NativeTextTrack[];
+  /** Subtitles are switched on for this stream. */
+  textEnabled: boolean;
+}
+
+/** Audio quality the player prefers: stream default, at most two channels, or Dolby Digital (AC-3) first. */
+export type AudioQuality = 'auto' | 'stereo' | 'ac3';
+
 export interface EmbeddedLayout {
   fullscreen: boolean;
   /** Pixels (not CSS px). Ignored when fullscreen. */
@@ -53,6 +95,18 @@ export interface NativePlayerPlugin {
   hideSplash(): Promise<void>;
   /** Subtitles of the embedded player: off by default, whatever the stream marks as default. */
   setSubtitlesEnabled(options: { enabled: boolean }): Promise<void>;
+  /** Preferred audio language ("" = stream default) and quality; applied to every stream that starts. */
+  setAudioPreferences(options: { language: string; quality: AudioQuality }): Promise<void>;
+  /** Position, duration and play state: drives the transport bar of catchup and recordings. */
+  playerStatus(): Promise<PlayerStatus>;
+  /** Toggles pause (or sets it); resolves the new state. */
+  embeddedPlayPause(options?: { playing?: boolean }): Promise<{ playing: boolean }>;
+  embeddedSeekTo(options: { positionMs: number }): Promise<void>;
+  /** Audio and subtitle tracks of the running stream. */
+  getTracks(): Promise<NativeTracks>;
+  selectAudioTrack(options: { index: number }): Promise<void>;
+  /** index -1 = subtitles off for this stream. */
+  selectTextTrack(options: { index: number }): Promise<void>;
   /** Decoder in use (hardware or software), codec, size and dropped frames of the running stream. */
   playbackInfo(): Promise<PlaybackInfo>;
   embeddedPlay(options: PlayOptions): Promise<void>;

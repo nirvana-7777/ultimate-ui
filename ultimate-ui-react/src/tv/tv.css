@@ -186,6 +186,8 @@ html.tv-mode body {
 .tv-row__fav {
   color: #ffc94d;
   margin-left: 0.6rem;
+  font-size: 0.8em;
+  vertical-align: 0.08em;
 }
 
 .tv-toast {
@@ -1087,4 +1089,321 @@ html.tv-mode body {
 .tv-row__seen {
   margin-left: 0.8rem;
   color: var(--tv-dim);
+}
+
+/* -------------------------------------------- transport bar (catchup, recordings, events) */
+
+.tv-transport {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  padding: 7rem 7rem 3.2rem;
+  background: linear-gradient(
+    to top,
+    rgba(4, 6, 12, 0.9) 0%,
+    rgba(4, 6, 12, 0.7) 45%,
+    rgba(4, 6, 12, 0.28) 78%,
+    transparent 100%
+  );
+  text-shadow: 0 0.1rem 0.5rem rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transform: translateY(2rem);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+
+.tv-transport.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.tv-transport__info {
+  display: flex;
+  align-items: center;
+  gap: 2.2rem;
+}
+
+.tv-transport__logo {
+  display: block;
+  height: 5.6rem;
+  max-width: 11rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0.2rem 0.6rem rgba(0, 0, 0, 0.5));
+}
+
+.tv-transport__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tv-transport__title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 2.6rem;
+  font-weight: 700;
+}
+
+.tv-transport__title .tv-badge {
+  flex: 0 0 auto;
+  margin-right: 0;
+}
+
+.tv-transport__name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-transport__meta {
+  margin-top: 0.4rem;
+  color: var(--tv-dim);
+  font-size: 1.5rem;
+}
+
+.tv-transport__paused {
+  flex: 0 0 auto;
+  padding: 0.4rem 1.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tv-transport__progress {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.tv-transport__time {
+  flex: 0 0 8rem;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.tv-transport__time:last-child {
+  text-align: right;
+}
+
+.tv-transport__track {
+  position: relative;
+  flex: 1;
+  height: 0.7rem;
+  border-radius: 0.4rem;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tv-transport__fill {
+  height: 100%;
+  border-radius: 0.4rem;
+  background: var(--tv-accent);
+  transition: width 0.25s linear;
+}
+
+.tv-transport__knob {
+  position: absolute;
+  top: 50%;
+  width: 1.7rem;
+  height: 1.7rem;
+  margin: -0.85rem 0 0 -0.85rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0.9rem rgba(0, 0, 0, 0.6);
+  transition: left 0.25s linear;
+}
+
+.tv-transport__controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2.4rem;
+}
+
+.tv-transport__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.6rem;
+  height: 5.6rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.tv-transport__btn.is-primary {
+  width: 7rem;
+  height: 7rem;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.tv-transport__btn.is-dim {
+  opacity: 0.35;
+}
+
+.tv-transport__btn.is-pressed {
+  transform: scale(1.14);
+  background: var(--tv-accent-bg);
+  border-color: transparent;
+}
+
+.tv-transport__icon {
+  width: 52%;
+  height: 52%;
+  fill: currentColor;
+}
+
+/* ------------------------------------------------ context menu (long OK) */
+
+.tv-ctx {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 82rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 3rem 3.4rem 2.6rem 3.2rem;
+  background: linear-gradient(270deg, rgba(7, 10, 19, 0.86) 0 90%, rgba(7, 10, 19, 0.6));
+  border-left: 1px solid var(--tv-line);
+}
+
+.tv-ctx__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  margin-bottom: 2rem;
+}
+
+.tv-ctx__headtext {
+  min-width: 0;
+}
+
+.tv-ctx__title {
+  font-size: 2.4rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-ctx__channel {
+  margin-top: 0.2rem;
+  color: var(--tv-dim);
+  font-size: 1.4rem;
+}
+
+.tv-ctx__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 2.6rem;
+}
+
+/* Left: the programme, as next to the channel list (same picture width, same people row). */
+.tv-ctx__details {
+  flex: 0 0 44rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-ctx .tv-details {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0;
+  border-left: 0;
+}
+
+.tv-ctx__plain {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tv-ctx__plain .tv-details__scroll {
+  max-height: 24rem;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.4rem;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+/* Right: what the player offers. */
+.tv-ctx__options {
+  flex: 1;
+  min-width: 0;
+  padding-left: 2.6rem;
+  border-left: 1px solid var(--tv-line);
+  overflow: hidden;
+}
+
+.tv-ctx__section {
+  margin: 0 0 0.6rem;
+  padding-top: 0.4rem;
+  color: var(--tv-dim);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tv-ctx__section:not(:first-child) {
+  margin-top: 1.6rem;
+}
+
+.tv-ctx__row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 1.2rem;
+  border-radius: 0.9rem;
+  font-size: 1.6rem;
+}
+
+.tv-ctx__label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-ctx__row small {
+  color: var(--tv-dim);
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+.tv-ctx__check {
+  flex: 0 0 1.6rem;
+  color: var(--tv-accent);
+  font-weight: 700;
+}
+
+.tv-ctx__row.is-active {
+  font-weight: 700;
+}
+
+.tv-ctx__row.is-selected {
+  background: var(--tv-accent-bg);
+}
+
+.tv-ctx__row.is-selected .tv-ctx__check,
+.tv-ctx__row.is-selected small {
+  color: #fff;
+}
+
+.tv-ctx__none {
+  color: var(--tv-dim);
+  font-size: 1.4rem;
 }

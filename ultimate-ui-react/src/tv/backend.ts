@@ -1,7 +1,10 @@
 import {
   nativePlayer,
+  type AudioQuality,
   type EmbeddedStateEvent,
   type NativePlayRequest,
+  type NativeTracks,
+  type PlayerStatus,
 } from '@/lib/nativePlayer';
 import { isNative } from '@/lib/platform';
 
@@ -36,6 +39,15 @@ export interface TvBackend {
   exit(): Promise<void>;
   hideSplash(): Promise<void>;
   setSubtitles(enabled: boolean): Promise<void>;
+  setAudioPreferences(language: string, quality: AudioQuality): Promise<void>;
+  status(): Promise<PlayerStatus>;
+  /** Toggles pause; resolves true while playing. */
+  playPause(): Promise<boolean>;
+  seekTo(positionMs: number): Promise<void>;
+  tracks(): Promise<NativeTracks>;
+  selectAudio(index: number): Promise<void>;
+  /** -1 = off. */
+  selectText(index: number): Promise<void>;
   /** One line about the running stream's decoder, for the menu. */
   info(): Promise<string>;
 }
@@ -79,6 +91,13 @@ function nativeBackend(): TvBackend {
     exit: () => plugin.exitApp(),
     hideSplash: () => plugin.hideSplash(),
     setSubtitles: (enabled) => plugin.setSubtitlesEnabled({ enabled }),
+    setAudioPreferences: (language, quality) => plugin.setAudioPreferences({ language, quality }),
+    status: () => plugin.playerStatus(),
+    playPause: async () => (await plugin.embeddedPlayPause()).playing,
+    seekTo: (positionMs) => plugin.embeddedSeekTo({ positionMs }),
+    tracks: () => plugin.getTracks(),
+    selectAudio: (index) => plugin.selectAudioTrack({ index }),
+    selectText: (index) => plugin.selectTextTrack({ index }),
     info: async () => {
       const i = await plugin.playbackInfo();
       if (!i.decoder) return 'Noch kein Video gestartet';
@@ -92,11 +111,27 @@ function stubBackend(): TvBackend {
   const listeners = new Set<(e: VideoEvent) => void>();
   const emit = (e: VideoEvent) => listeners.forEach((l) => l(e));
   let timer: number | undefined;
+  // A fake one-hour stream so the transport bar and the context menu can be developed in a browser.
+  const DURATION = 3_600_000;
+  let position = 0;
+  let resumedAt = Date.now();
+  let playing = true;
+  let audio = 0;
+  let text = -1;
+  const here = () => Math.min(DURATION, position + (playing ? Date.now() - resumedAt : 0));
+  const rebase = (to: number) => {
+    position = to;
+    resumedAt = Date.now();
+  };
   return {
     native: false,
     play: async (req) => {
       console.info('[tv] stub play', req.title, req.url);
       emit({ state: 'buffering' });
+      rebase(0);
+      playing = true;
+      audio = 0;
+      text = -1;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => emit({ state: 'playing' }), 400);
     },
@@ -114,6 +149,32 @@ function stubBackend(): TvBackend {
     exit: async () => console.info('[tv] stub exit'),
     hideSplash: async () => undefined,
     setSubtitles: async (enabled) => console.info('[tv] stub subtitles', enabled),
+    setAudioPreferences: async (language, quality) => console.info('[tv] stub audio preferences', language, quality),
+    status: async () => ({ positionMs: here(), durationMs: DURATION, playing, seekable: true, live: false }),
+    playPause: async () => {
+      rebase(here());
+      playing = !playing;
+      return playing;
+    },
+    seekTo: async (positionMs) => rebase(Math.max(0, Math.min(DURATION, positionMs))),
+    tracks: async () => ({
+      audio: [
+        { index: 0, language: 'de', label: '', channels: 2, codec: 'audio/mp4a-latm', bitrate: 128_000, descriptive: false, selected: audio === 0 },
+        { index: 1, language: 'en', label: '', channels: 6, codec: 'audio/ac3', bitrate: 384_000, descriptive: false, selected: audio === 1 },
+        { index: 2, language: 'de', label: '', channels: 2, codec: 'audio/mp4a-latm', bitrate: 96_000, descriptive: true, selected: audio === 2 },
+      ],
+      text: [
+        { index: 0, language: 'de', label: '', forced: false, hearingImpaired: false, selected: text === 0 },
+        { index: 1, language: 'en', label: '', forced: false, hearingImpaired: true, selected: text === 1 },
+      ],
+      textEnabled: text >= 0,
+    }),
+    selectAudio: async (index) => {
+      audio = index;
+    },
+    selectText: async (index) => {
+      text = index;
+    },
     info: async () => 'Keine native Wiedergabe (Browser)',
   };
 }

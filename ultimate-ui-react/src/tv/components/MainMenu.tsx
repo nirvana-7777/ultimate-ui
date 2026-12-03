@@ -50,16 +50,20 @@ export interface SettingsItem {
   label: string;
   /** Current value shown on the right (switches: An / Aus). */
   value?: string;
+  /** OK and Right: next value. */
   action(): void;
+  /** Left: previous value (items without it: Left returns to the main menu). */
+  previous?(): void;
 }
 
-/** Deliberately small. Up/Down select, OK changes, Back returns to the main menu. */
+/** Deliberately small. Up/Down select, OK (or Right / Left for lists of values) changes, Back returns to the main menu. */
 export function SettingsMenu({ items, onClose }: { items: SettingsItem[]; onClose(): void }) {
   const [sel, setSel] = useState(0);
   useRemote((e) => {
     if (e.key === 'up') setSel((s) => clamp(s - 1, 0, items.length - 1));
     else if (e.key === 'down') setSel((s) => clamp(s + 1, 0, items.length - 1));
-    else if (e.key === 'ok') items[sel]?.action();
+    else if (e.key === 'ok' || e.key === 'right') items[sel]?.action();
+    else if (e.key === 'left' && items[sel]?.previous) items[sel].previous?.();
     else if (e.key === 'back' || e.key === 'left') onClose();
     return true;
   });

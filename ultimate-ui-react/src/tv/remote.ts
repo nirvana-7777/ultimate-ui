@@ -26,6 +26,8 @@ export type RemoteKeyName =
   | 'menu'
   | 'playPause'
   | 'stop'
+  | 'rewind'
+  | 'fastForward'
   | 'lastChannel'
   | 'red'
   | 'green'
@@ -66,6 +68,8 @@ const NATIVE_KEYS: Record<string, RemoteKeyName> = {
   menu: 'menu',
   playPause: 'playPause',
   stop: 'stop',
+  rewind: 'rewind',
+  fastForward: 'fastForward',
   lastChannel: 'lastChannel',
   red: 'red',
   green: 'green',
@@ -99,6 +103,9 @@ const DOM_KEYS: Record<string, RemoteKeyName> = {
   M: 'menu',
   ContextMenu: 'menu',
   MediaPlayPause: 'playPause',
+  MediaStop: 'stop',
+  MediaRewind: 'rewind',
+  MediaFastForward: 'fastForward',
   ' ': 'playPause',
   l: 'lastChannel',
   L: 'lastChannel',

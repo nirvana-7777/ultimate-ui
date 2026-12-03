@@ -18,18 +18,27 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * JS bridge (src/lib/nativePlayer.ts).
@@ -45,6 +54,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  *   embeddedLayout({fullscreen, x, y, width, height})   video full screen or in a rectangle (pixels)
  *   playbackInfo()                                  {decoder, hardware, codec, width, height, droppedFrames}
  *   setSubtitlesEnabled({enabled})                  subtitles on/off (default off)
+ *   setAudioPreferences({language, quality})        preferred audio language ("" = auto) and quality (auto | stereo | ac3)
+ *   playerStatus()                                  {positionMs, durationMs (-1 = unknown), playing, seekable, live}
+ *   embeddedPlayPause({playing?})                   toggles (or sets) play/pause, resolves {playing}
+ *   embeddedSeekTo({positionMs})                    seeks within the current stream
+ *   getTracks()                                     {audio: [...], text: [...], textEnabled}
+ *   selectAudioTrack({index}) / selectTextTrack({index})   index from getTracks(); text -1 = subtitles off
  *   exitApp()
  *   events: "embeddedState" {state: buffering|playing|ended|error|stopped, message?}, "tvKey" {key}
  */
@@ -60,6 +75,9 @@ public class NativePlayerPlugin extends Plugin {
     private boolean resumeEmbedded;
     /** Subtitles stay off until the TV settings switch them on. */
     private boolean subtitlesEnabled = false;
+    /** Preferred audio language ("" = whatever the stream marks as default) and quality: auto | stereo | ac3. */
+    private String audioLanguage = "";
+    private String audioQuality = "auto";
 
     // ------------------------------------------------------------------ phone
 
@@ -187,24 +205,51 @@ public class NativePlayerPlugin extends Plugin {
                 emitState("error", PlayerSupport.describe(error));
             }
         });
-        applySubtitles();
+        applyTrackParams();
         embeddedView.setPlayer(embedded);
     }
 
-    /** Must run on the UI thread. Survives channel changes: track selection parameters belong to the player. */
-    private void applySubtitles() {
+    /**
+     * Must run on the UI thread. Applies the viewer's settings (subtitles on/off, preferred audio
+     * language and quality) and drops any track picked by hand for the previous stream, so the
+     * settings are what every new stream starts with.
+     */
+    private void applyTrackParams() {
         if (embedded == null) return;
-        embedded.setTrackSelectionParameters(embedded.getTrackSelectionParameters()
+        TrackSelectionParameters.Builder builder = embedded.getTrackSelectionParameters()
                 .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled)
-                .build());
+                .setPreferredAudioLanguage(audioLanguage.isEmpty() ? null : audioLanguage);
+        if ("stereo".equals(audioQuality)) {
+            builder.setMaxAudioChannelCount(2).setPreferredAudioMimeTypes();
+        } else if ("ac3".equals(audioQuality)) {
+            builder.setMaxAudioChannelCount(Integer.MAX_VALUE)
+                    .setPreferredAudioMimeTypes(MimeTypes.AUDIO_AC3, MimeTypes.AUDIO_E_AC3);
+        } else {
+            builder.setMaxAudioChannelCount(Integer.MAX_VALUE).setPreferredAudioMimeTypes();
+        }
+        embedded.setTrackSelectionParameters(builder.build());
     }
 
     @PluginMethod
     public void setSubtitlesEnabled(PluginCall call) {
         subtitlesEnabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         getActivity().runOnUiThread(() -> {
-            applySubtitles();
+            applyTrackParams();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setAudioPreferences(PluginCall call) {
+        String language = call.getString("language", "");
+        String quality = call.getString("quality", "auto");
+        audioLanguage = language == null ? "" : language.trim();
+        audioQuality = quality == null ? "auto" : quality;
+        getActivity().runOnUiThread(() -> {
+            applyTrackParams();
             call.resolve();
         });
     }
@@ -220,6 +265,7 @@ public class NativePlayerPlugin extends Plugin {
                     call.resolve();
                     return;
                 }
+                applyTrackParams();
                 embedded.setMediaSource(PlayerSupport.mediaSourceFactory(request).createMediaSource(item));
                 embedded.prepare();
                 embedded.setPlayWhenReady(true);
@@ -228,6 +274,182 @@ public class NativePlayerPlugin extends Plugin {
             } catch (Exception e) {
                 call.reject("Wiedergabe konnte nicht gestartet werden: " + e.getMessage(), e);
             }
+        });
+    }
+
+    // ------------------------------------------------ transport and tracks
+
+    /** Position, duration and state of the running stream (transport bar of catchup / recordings). */
+    @PluginMethod
+    public void playerStatus(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject result = new JSObject();
+            if (embedded == null) {
+                result.put("positionMs", 0);
+                result.put("durationMs", -1);
+                result.put("playing", false);
+                result.put("seekable", false);
+                result.put("live", false);
+            } else {
+                long duration = embedded.getDuration();
+                result.put("positionMs", Math.max(0L, embedded.getCurrentPosition()));
+                result.put("durationMs", duration == C.TIME_UNSET ? -1L : duration);
+                result.put("playing", embedded.getPlayWhenReady());
+                result.put("seekable", embedded.isCurrentMediaItemSeekable());
+                result.put("live", embedded.isCurrentMediaItemLive());
+            }
+            call.resolve(result);
+        });
+    }
+
+    /** Toggles pause, or sets it when "playing" is given. Resolves {playing} with the new state. */
+    @PluginMethod
+    public void embeddedPlayPause(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject result = new JSObject();
+            if (embedded == null) {
+                result.put("playing", false);
+                call.resolve(result);
+                return;
+            }
+            boolean play = call.hasOption("playing")
+                    ? Boolean.TRUE.equals(call.getBoolean("playing", true))
+                    : !embedded.getPlayWhenReady();
+            embedded.setPlayWhenReady(play);
+            result.put("playing", play);
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void embeddedSeekTo(PluginCall call) {
+        final double requested = call.getDouble("positionMs", 0.0);
+        getActivity().runOnUiThread(() -> {
+            if (embedded != null && embedded.isCurrentMediaItemSeekable()) {
+                long position = Math.max(0L, (long) requested);
+                long duration = embedded.getDuration();
+                if (duration != C.TIME_UNSET) position = Math.min(position, duration);
+                embedded.seekTo(position);
+            }
+            call.resolve();
+        });
+    }
+
+    /** Supported groups of one type, in the order the indices of getTracks() / select*Track() refer to. */
+    private List<Tracks.Group> groupsOf(int trackType) {
+        List<Tracks.Group> groups = new ArrayList<>();
+        if (embedded == null) return groups;
+        for (Tracks.Group group : embedded.getCurrentTracks().getGroups()) {
+            if (group.getType() == trackType && group.isSupported()) groups.add(group);
+        }
+        return groups;
+    }
+
+    /** The first playable format of a group (a group is one language / rendition, possibly with several bitrates). */
+    private static Format formatOf(Tracks.Group group) {
+        for (int i = 0; i < group.length; i++) {
+            if (group.isTrackSupported(i)) return group.getTrackFormat(i);
+        }
+        return group.getTrackFormat(0);
+    }
+
+    private static List<Integer> supportedTracksOf(Tracks.Group group) {
+        List<Integer> indices = new ArrayList<>();
+        for (int i = 0; i < group.length; i++) {
+            if (group.isTrackSupported(i)) indices.add(i);
+        }
+        return indices;
+    }
+
+    /** Audio and subtitle tracks of the running stream, for the live TV context menu. */
+    @PluginMethod
+    public void getTracks(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSArray audio = new JSArray();
+            JSArray text = new JSArray();
+            boolean textEnabled = false;
+            if (embedded != null) {
+                textEnabled = !embedded.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+                List<Tracks.Group> audioGroups = groupsOf(C.TRACK_TYPE_AUDIO);
+                for (int i = 0; i < audioGroups.size(); i++) {
+                    Tracks.Group group = audioGroups.get(i);
+                    Format format = formatOf(group);
+                    JSObject track = new JSObject();
+                    track.put("index", i);
+                    track.put("language", format.language == null ? "" : format.language);
+                    track.put("label", format.label == null ? "" : format.label);
+                    track.put("channels", format.channelCount);
+                    track.put("codec", format.sampleMimeType == null ? "" : format.sampleMimeType);
+                    track.put("bitrate", format.averageBitrate > 0 ? format.averageBitrate : format.bitrate);
+                    track.put("descriptive", (format.roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0);
+                    track.put("selected", group.isSelected());
+                    audio.put(track);
+                }
+                List<Tracks.Group> textGroups = groupsOf(C.TRACK_TYPE_TEXT);
+                for (int i = 0; i < textGroups.size(); i++) {
+                    Tracks.Group group = textGroups.get(i);
+                    Format format = formatOf(group);
+                    JSObject track = new JSObject();
+                    track.put("index", i);
+                    track.put("language", format.language == null ? "" : format.language);
+                    track.put("label", format.label == null ? "" : format.label);
+                    track.put("forced", (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0);
+                    track.put("hearingImpaired", (format.roleFlags
+                            & (C.ROLE_FLAG_CAPTION | C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND)) != 0);
+                    track.put("selected", group.isSelected());
+                    text.put(track);
+                }
+            }
+            JSObject result = new JSObject();
+            result.put("audio", audio);
+            result.put("text", text);
+            result.put("textEnabled", textEnabled);
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void selectAudioTrack(PluginCall call) {
+        final int index = call.getInt("index", -1);
+        getActivity().runOnUiThread(() -> {
+            List<Tracks.Group> groups = groupsOf(C.TRACK_TYPE_AUDIO);
+            if (embedded == null || index < 0 || index >= groups.size()) {
+                call.reject("Audiospur nicht gefunden");
+                return;
+            }
+            Tracks.Group group = groups.get(index);
+            embedded.setTrackSelectionParameters(embedded.getTrackSelectionParameters()
+                    .buildUpon()
+                    .setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), supportedTracksOf(group)))
+                    .build());
+            call.resolve();
+        });
+    }
+
+    /** index -1 switches subtitles off for this stream; otherwise they are switched on with that track. */
+    @PluginMethod
+    public void selectTextTrack(PluginCall call) {
+        final int index = call.getInt("index", -1);
+        getActivity().runOnUiThread(() -> {
+            if (embedded == null) {
+                call.resolve();
+                return;
+            }
+            TrackSelectionParameters.Builder builder = embedded.getTrackSelectionParameters().buildUpon();
+            if (index < 0) {
+                builder.clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
+            } else {
+                List<Tracks.Group> groups = groupsOf(C.TRACK_TYPE_TEXT);
+                if (index >= groups.size()) {
+                    call.reject("Untertitelspur nicht gefunden");
+                    return;
+                }
+                Tracks.Group group = groups.get(index);
+                builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), supportedTracksOf(group)));
+            }
+            embedded.setTrackSelectionParameters(builder.build());
+            call.resolve();
         });
     }
 

@@ -119,6 +119,10 @@ public class MainActivity extends BridgeActivity {
                 return "playPause";
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 return "stop";
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                return "rewind";
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                return "fastForward";
             case KeyEvent.KEYCODE_LAST_CHANNEL:
                 return "lastChannel";
             case KeyEvent.KEYCODE_PROG_RED:

@@ -400,7 +400,7 @@ function PersonRow({ people, focusIdx, loadImages }: { people: LanePerson[]; foc
 }
 
 /** Right-hand column: preview picture and everything known about the selected programme. */
-function ProgramDetails({
+export function ProgramDetails({
   item,
   channel,
   now,
