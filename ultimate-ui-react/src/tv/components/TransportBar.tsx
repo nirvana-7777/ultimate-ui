@@ -18,6 +18,8 @@ interface Props {
   status: PlayerStatus | null;
   positionMs: number;
   flash: TransportAction | null;
+  /** The progress bar has the focus (Up): Left / Right move it. */
+  scrubbing: boolean;
 }
 
 const KIND_LABEL: Record<TransportKind, string> = { catchup: '', recording: 'Aufnahme', event: 'Event' };
@@ -62,7 +64,7 @@ const ForwardIcon = () => (
  * where we are in it, and the four controls. The remote drives it directly (Left / Right seek,
  * OK pauses, Stop and Back return to live), the buttons light up to show what was pressed.
  */
-export function TransportBar({ visible, kind, title, meta, channel, status, positionMs, flash }: Props) {
+export function TransportBar({ visible, kind, title, meta, channel, status, positionMs, flash, scrubbing }: Props) {
   const duration = status && status.durationMs > 0 ? status.durationMs : 0;
   const pct = duration ? clamp((positionMs / duration) * 100, 0, 100) : 0;
   const playing = status?.playing ?? true;
@@ -104,7 +106,7 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
         {!playing && <div className="tv-transport__paused">Pause</div>}
       </div>
 
-      <div className="tv-transport__progress">
+      <div className={`tv-transport__progress ${scrubbing ? 'is-scrubbing' : ''}`}>
         <span className="tv-transport__time">{fmtClock(positionMs)}</span>
         <div className="tv-transport__track">
           <div className="tv-transport__fill" style={{ width: `${pct}%` }} />
@@ -114,9 +116,9 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
       </div>
 
       <div className="tv-transport__controls">
-        {button('stop', 'Stopp', <StopIcon />)}
         {button('rewind', 'Zurückspulen', <RewindIcon />, { dim: !canSeek })}
         {button('toggle', playing ? 'Pause' : 'Wiedergabe', playing ? <PauseIcon /> : <PlayIcon />, { primary: true })}
+        {button('stop', 'Stopp', <StopIcon />)}
         {button('forward', 'Vorspulen', <ForwardIcon />, { dim: !canSeek })}
       </div>
     </div>

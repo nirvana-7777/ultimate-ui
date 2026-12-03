@@ -4,11 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="adapt tv bar">
-      <change beforePath="$PROJECT_DIR$/CHANGES.md" beforeDir="false" afterPath="$PROJECT_DIR$/CHANGES.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/MainMenu.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/MainMenu.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="playback controls">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -83,22 +80,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00196" summary="add vod">
-      <option name="closed" value="true" />
-      <created>1795083049036</created>
-      <option name="number" value="00196" />
-      <option name="presentableId" value="LOCAL-00196" />
-      <option name="project" value="LOCAL" />
-      <updated>1795083049036</updated>
-    </task>
-    <task id="LOCAL-00197" summary="add vod">
-      <option name="closed" value="true" />
-      <created>1795096119077</created>
-      <option name="number" value="00197" />
-      <option name="presentableId" value="LOCAL-00197" />
-      <option name="project" value="LOCAL" />
-      <updated>1795096119077</updated>
     </task>
     <task id="LOCAL-00198" summary="add recordings">
       <option name="closed" value="true" />
@@ -476,15 +457,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796218118689</updated>
     </task>
-    <option name="localTasksCounter" value="245" />
+    <task id="LOCAL-00245" summary="add events">
+      <option name="closed" value="true" />
+      <created>1796286469353</created>
+      <option name="number" value="00245" />
+      <option name="presentableId" value="LOCAL-00245" />
+      <option name="project" value="LOCAL" />
+      <updated>1796286469353</updated>
+    </task>
+    <task id="LOCAL-00246" summary="playback controls">
+      <option name="closed" value="true" />
+      <created>1796287788700</created>
+      <option name="number" value="00246" />
+      <option name="presentableId" value="LOCAL-00246" />
+      <option name="project" value="LOCAL" />
+      <updated>1796287788700</updated>
+    </task>
+    <option name="localTasksCounter" value="247" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add flags" />
-    <MESSAGE value="change to use original mpd" />
     <MESSAGE value="add events tab" />
     <MESSAGE value="add person lane" />
     <MESSAGE value="hero details" />
@@ -508,6 +503,8 @@
     <MESSAGE value="add preload" />
     <MESSAGE value="bumb tar to 8.0.5" />
     <MESSAGE value="adapt tv bar" />
-    <option name="LAST_COMMIT_MESSAGE" value="adapt tv bar" />
+    <MESSAGE value="add events" />
+    <MESSAGE value="playback controls" />
+    <option name="LAST_COMMIT_MESSAGE" value="playback controls" />
   </component>
 </project>

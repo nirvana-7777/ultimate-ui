@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChannelLogo } from '@/components/epg/ChannelLogo';
 import { lanePeople } from '@/lib/people';
 import type { NativeTracks } from '@/lib/nativePlayer';
@@ -31,9 +31,9 @@ interface Props {
   onClose(): void;
 }
 
-interface Row {
-  id: string;
-  kind: 'audio' | 'text';
+type ChoiceKind = 'audio' | 'text';
+
+interface Option {
   index: number;
   title: string;
   detail: string;
@@ -43,66 +43,79 @@ interface Row {
 
 /**
  * Long OK while watching: the context menu, aligned right. The programme on top (picture, facts,
- * description, people), below it the choices the player offers: audio track when there is more than
- * one, subtitles when there are any. Up/Down choose, OK applies, Back or Right closes.
+ * description, people). At the bottom one line each for the audio track (only when there is more
+ * than one) and the subtitles (only when there are any), showing what is selected. OK on a line
+ * opens its choices; OK on a choice applies it. Back or Right closes the menu (Back closes an open list first).
  */
 export function ContextMenu({ channel, item, info, tracks, now, onSelectAudio, onSelectText, onClose }: Props) {
   const people = useMemo(() => (item ? lanePeople(item.program) : []), [item]);
 
-  const rows = useMemo<Row[]>(() => {
-    if (!tracks) return [];
-    const out: Row[] = [];
-    if (tracks.audio.length > 1) {
+  const options = useMemo(() => {
+    const audio: Option[] = [];
+    const text: Option[] = [];
+    if (tracks && tracks.audio.length > 1) {
       for (const t of tracks.audio) {
         const d = describeAudio(t);
-        out.push({ id: `a${t.index}`, kind: 'audio', index: t.index, title: d.title, detail: d.detail, active: t.selected });
+        audio.push({ index: t.index, title: d.title, detail: d.detail, active: t.selected });
       }
     }
-    if (tracks.text.length > 0) {
-      out.push({ id: 't-off', kind: 'text', index: -1, title: 'Aus', detail: '', active: !tracks.textEnabled || !tracks.text.some((t) => t.selected) });
+    if (tracks && tracks.text.length > 0) {
+      const anyOn = tracks.textEnabled && tracks.text.some((t) => t.selected);
+      text.push({ index: -1, title: 'Aus', detail: '', active: !anyOn });
       for (const t of tracks.text) {
         const d = describeText(t);
-        out.push({
-          id: `t${t.index}`,
-          kind: 'text',
-          index: t.index,
-          title: d.title,
-          detail: d.detail,
-          active: tracks.textEnabled && t.selected,
-        });
+        text.push({ index: t.index, title: d.title, detail: d.detail, active: tracks.textEnabled && t.selected });
       }
     }
-    return out;
+    return { audio, text };
   }, [tracks]);
 
-  // Start on what plays now (first audio track that is active), so OK does not change anything by accident.
-  const [sel, setSel] = useState(0);
-  const placed = useRef(false);
-  useEffect(() => {
-    if (placed.current || rows.length === 0) return;
-    placed.current = true;
-    const i = rows.findIndex((r) => r.kind === 'audio' && r.active);
-    setSel(i >= 0 ? i : 0);
-  }, [rows]);
+  const kinds = (['audio', 'text'] as ChoiceKind[]).filter((k) => options[k].length > 0);
+  const [focus, setFocus] = useState(0);
+  const [open, setOpen] = useState<ChoiceKind | null>(null);
+  const [pick, setPick] = useState(0);
 
-  const selected = rows[clamp(sel, 0, Math.max(0, rows.length - 1))];
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    listRef.current?.querySelector('.is-selected')?.scrollIntoView({ block: 'nearest' });
-  }, [sel, rows]);
+  const focused = kinds[clamp(focus, 0, Math.max(0, kinds.length - 1))];
+  const list = open ? options[open] : [];
 
   useRemote((e) => {
+    if (open) {
+      switch (e.key) {
+        case 'up':
+          setPick((p) => clamp(p - 1, 0, list.length - 1));
+          break;
+        case 'down':
+          setPick((p) => clamp(p + 1, 0, list.length - 1));
+          break;
+        case 'ok': {
+          const chosen = list[pick];
+          if (chosen && !chosen.active) {
+            if (open === 'audio') onSelectAudio(chosen.index);
+            else onSelectText(chosen.index);
+          }
+          setOpen(null);
+          break;
+        }
+        case 'back':
+        case 'left':
+          setOpen(null);
+          break;
+        default:
+          break;
+      }
+      return true;
+    }
     switch (e.key) {
       case 'up':
-        setSel((s) => clamp(s - 1, 0, Math.max(0, rows.length - 1)));
+        setFocus((f) => clamp(f - 1, 0, kinds.length - 1));
         break;
       case 'down':
-        setSel((s) => clamp(s + 1, 0, Math.max(0, rows.length - 1)));
+        setFocus((f) => clamp(f + 1, 0, kinds.length - 1));
         break;
       case 'ok':
-        if (selected) {
-          if (selected.kind === 'audio') onSelectAudio(selected.index);
-          else onSelectText(selected.index);
+        if (focused) {
+          setPick(Math.max(0, options[focused].findIndex((o) => o.active)));
+          setOpen(focused);
         }
         break;
       case 'back':
@@ -116,18 +129,7 @@ export function ContextMenu({ channel, item, info, tracks, now, onSelectAudio, o
     return true;
   });
 
-  const audioRows = rows.filter((r) => r.kind === 'audio');
-  const textRows = rows.filter((r) => r.kind === 'text');
-  const renderRow = (r: Row) => (
-    <div key={r.id} className={`tv-ctx__row ${r === selected ? 'is-selected' : ''} ${r.active ? 'is-active' : ''}`} role="menuitemradio" aria-checked={r.active}>
-      <span className="tv-ctx__check">{r.active ? '✓' : ''}</span>
-      <span className="tv-ctx__label">
-        {r.title}
-        {r.detail && <small>{r.detail}</small>}
-      </span>
-    </div>
-  );
-
+  const current = (k: ChoiceKind) => options[k].find((o) => o.active) ?? options[k][0];
   const heading = item?.program.title ?? info?.title ?? channel?.display_name ?? '';
 
   return (
@@ -141,38 +143,64 @@ export function ContextMenu({ channel, item, info, tracks, now, onSelectAudio, o
         </div>
       </div>
 
-      <div className="tv-ctx__body">
-        <div className="tv-ctx__details">
-          {channel && item ? (
-            <ProgramDetails item={item} channel={channel} now={now} people={people} personIdx={null} />
-          ) : (
-            <div className="tv-ctx__plain">
-              {info?.description ? (
-                <AutoScrollText key={info.title} text={info.description} className="tv-details__scroll" />
-              ) : (
-                <div className="tv-ctx__none">Keine Programminformation</div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="tv-ctx__options" ref={listRef}>
-          {!tracks && <div className="tv-ctx__none">Spuren werden gelesen …</div>}
-          {tracks && rows.length === 0 && <div className="tv-ctx__none">Keine weiteren Audiospuren oder Untertitel</div>}
-          {audioRows.length > 0 && (
-            <>
-              <div className="tv-ctx__section">Audio</div>
-              {audioRows.map(renderRow)}
-            </>
-          )}
-          {textRows.length > 0 && (
-            <>
-              <div className="tv-ctx__section">Untertitel</div>
-              {textRows.map(renderRow)}
-            </>
-          )}
-        </div>
+      <div className="tv-ctx__details">
+        {channel && item ? (
+          <ProgramDetails item={item} channel={channel} now={now} people={people} personIdx={null} />
+        ) : (
+          <div className="tv-ctx__plain">
+            {info?.description ? (
+              <AutoScrollText key={info.title} text={info.description} className="tv-details__scroll" />
+            ) : (
+              <div className="tv-ctx__none">Keine Programminformation</div>
+            )}
+          </div>
+        )}
       </div>
+
+      {kinds.length > 0 && (
+        <div className="tv-ctx__choices">
+          {kinds.map((k) => {
+            const c = current(k);
+            return (
+              <div key={k} className={`tv-ctx__choice ${k === focused && !open ? 'is-selected' : ''}`} role="menuitem">
+                <span>{k === 'audio' ? 'Audio' : 'Untertitel'}</span>
+                <strong>
+                  {c.title}
+                  {c.detail && <small>{c.detail}</small>}
+                </strong>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {open && (
+        <div className="tv-ctx__picker" role="listbox">
+          <div className="tv-ctx__section">{open === 'audio' ? 'Audio' : 'Untertitel'}</div>
+          {pickWindow(list, pick).map(({ option, at }) => (
+            <div
+              key={option.index}
+              className={`tv-ctx__row ${at === pick ? 'is-selected' : ''} ${option.active ? 'is-active' : ''}`}
+              role="option"
+              aria-selected={option.active}
+            >
+              <span className="tv-ctx__check">{option.active ? '✓' : ''}</span>
+              <span className="tv-ctx__label">
+                {option.title}
+                {option.detail && <small>{option.detail}</small>}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+const PICK_VISIBLE = 5;
+
+/** The part of a long list that is drawn, kept around the selection. */
+function pickWindow(list: Option[], sel: number): { option: Option; at: number }[] {
+  const first = clamp(sel - Math.floor(PICK_VISIBLE / 2), 0, Math.max(0, list.length - PICK_VISIBLE));
+  return list.slice(first, first + PICK_VISIBLE).map((option, i) => ({ option, at: first + i }));
 }

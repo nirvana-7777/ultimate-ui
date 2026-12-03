@@ -10,6 +10,8 @@ const stepFor = (streak: number) => (streak >= 16 ? 120_000 : streak >= 8 ? 60_0
 const STREAK_GAP_MS = 700;
 /** The seek itself is sent once the keys rest for this long; until then the bar shows the target. */
 const COMMIT_MS = 400;
+/** Moving the bar by hand (Up, then Left / Right) is applied on OK, or by itself after this pause. */
+export const SCRUB_COMMIT_MS = 2500;
 const FLASH_MS = 350;
 
 /**
@@ -20,6 +22,8 @@ export function useTransport(backend: TvBackend, active: boolean, fast: boolean,
   const [status, setStatus] = useState<PlayerStatus | null>(null);
   const [target, setTarget] = useState<number | null>(null);
   const [flash, setFlash] = useState<TransportAction | null>(null);
+  /** The progress bar has the focus: Left / Right move it, OK applies. */
+  const [barFocus, setBarFocus] = useState(false);
 
   const statusRef = useRef<PlayerStatus | null>(null);
   statusRef.current = status;
@@ -39,6 +43,7 @@ export function useTransport(backend: TvBackend, active: boolean, fast: boolean,
     seekState.current = { pos: null, lastAt: 0, streak: 0 };
     setStatus(null);
     setTarget(null);
+    setBarFocus(false);
   }, [resetKey]);
 
   useEffect(() => {
@@ -66,9 +71,41 @@ export function useTransport(backend: TvBackend, active: boolean, fast: boolean,
     []
   );
 
+  /** Sends the pending seek now (OK on the bar, or the pause after the last key) and releases the bar. */
+  const commit = useCallback(() => {
+    window.clearTimeout(commitTimer.current);
+    setBarFocus(false);
+    const st = seekState.current;
+    const next = st.pos;
+    if (next === null) return;
+    void backend
+      .seekTo(next)
+      .catch(() => undefined)
+      .finally(() => {
+        st.pos = null;
+        setTarget(null);
+        setStatus((s) => (s ? { ...s, positionMs: next } : s));
+      });
+  }, [backend]);
+
+  /** Drops the pending seek and releases the bar. */
+  const cancel = useCallback(() => {
+    window.clearTimeout(commitTimer.current);
+    seekState.current.pos = null;
+    setTarget(null);
+    setBarFocus(false);
+  }, []);
+
+  /** Up: the progress bar takes the focus. False when the stream cannot seek. */
+  const focusBar = useCallback((): boolean => {
+    if (statusRef.current && !statusRef.current.seekable) return false;
+    setBarFocus(true);
+    return true;
+  }, []);
+
   /** One step back (-1) or forward (+1). False when the stream cannot seek (e.g. a plain TS stream). */
   const seek = useCallback(
-    (direction: 1 | -1): boolean => {
+    (direction: 1 | -1, delayMs = COMMIT_MS): boolean => {
       const cur = statusRef.current;
       if (cur && !cur.seekable) return false;
       const st = seekState.current;
@@ -82,19 +119,10 @@ export function useTransport(backend: TvBackend, active: boolean, fast: boolean,
       setTarget(next);
       flashButton(direction < 0 ? 'rewind' : 'forward');
       window.clearTimeout(commitTimer.current);
-      commitTimer.current = window.setTimeout(() => {
-        void backend
-          .seekTo(next)
-          .catch(() => undefined)
-          .finally(() => {
-            st.pos = null;
-            setTarget(null);
-            setStatus((s) => (s ? { ...s, positionMs: next } : s));
-          });
-      }, COMMIT_MS);
+      commitTimer.current = window.setTimeout(commit, delayMs);
       return true;
     },
-    [backend, flashButton]
+    [commit, flashButton]
   );
 
   /** Pause or resume; resolves true while playing. */
@@ -115,6 +143,10 @@ export function useTransport(backend: TvBackend, active: boolean, fast: boolean,
     positionMs: target ?? status?.positionMs ?? 0,
     flash,
     flashButton,
+    barFocus,
+    focusBar,
+    commit,
+    cancel,
     seek,
     toggle,
   };

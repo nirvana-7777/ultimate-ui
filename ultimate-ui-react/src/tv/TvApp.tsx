@@ -13,7 +13,7 @@ import {
   useTvPrefs,
 } from './data';
 import { dispatchNativeKey, installRemote, useRemote } from './remote';
-import { useTransport } from './transport';
+import { SCRUB_COMMIT_MS, useTransport } from './transport';
 import { AUDIO_LANGUAGES, AUDIO_QUALITIES } from './tracks';
 import { ChannelPanel } from './components/ChannelPanel';
 import { Guide } from './components/Guide';
@@ -180,7 +180,7 @@ export default function TvApp() {
     bannerOn,
     `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}`
   );
-  keepBanner.current = nonLive && transport.status?.playing === false;
+  keepBanner.current = nonLive && (transport.status?.playing === false || transport.barFocus);
 
   // ------------------------------------------------------------- actions
 
@@ -257,12 +257,18 @@ export default function TvApp() {
   }, [play]);
 
   const seekBy = useCallback(
-    (direction: 1 | -1) => {
-      if (transport.seek(direction)) showBanner();
+    (direction: 1 | -1, delayMs?: number) => {
+      if (transport.seek(direction, delayMs)) showBanner();
       else showToast('Springen ist bei diesem Stream nicht möglich');
     },
     [transport, showBanner, showToast]
   );
+
+  /** Up on a catchup / recording: the progress bar takes the focus. */
+  const focusProgress = useCallback(() => {
+    if (transport.focusBar()) showBanner();
+    else showToast('Springen ist bei diesem Stream nicht möglich');
+  }, [transport, showBanner, showToast]);
 
   const togglePause = useCallback(() => {
     showBanner();
@@ -418,12 +424,43 @@ export default function TvApp() {
 
   useRemote(
     (e) => {
+      // The progress bar has the focus: Left / Right move it, OK applies, Down or Back lets it go.
+      if (nonLive && transport.barFocus) {
+        switch (e.key) {
+          case 'left':
+            seekBy(-1, SCRUB_COMMIT_MS);
+            return true;
+          case 'right':
+            seekBy(1, SCRUB_COMMIT_MS);
+            return true;
+          case 'ok':
+            transport.commit();
+            showBanner();
+            return true;
+          case 'down':
+          case 'back':
+            transport.cancel();
+            showBanner();
+            return true;
+          case 'up':
+            showBanner();
+            return true;
+          default:
+            transport.cancel();
+        }
+      }
       switch (e.key) {
         case 'up':
+          if (nonLive) focusProgress();
+          else zap(1);
+          return true;
+        case 'down':
+          if (nonLive) showBanner();
+          else zap(-1);
+          return true;
         case 'channelUp':
           zap(1);
           return true;
-        case 'down':
         case 'channelDown':
           zap(-1);
           return true;
@@ -591,6 +628,7 @@ export default function TvApp() {
         status={transport.status}
         positionMs={transport.positionMs}
         flash={transport.flash}
+        scrubbing={transport.barFocus}
       />
 
       <InfoBanner

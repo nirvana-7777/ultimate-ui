@@ -1202,6 +1202,23 @@ html.tv-mode body {
   background: rgba(255, 255, 255, 0.2);
 }
 
+.tv-transport__progress.is-scrubbing .tv-transport__track {
+  height: 1rem;
+}
+
+.tv-transport__progress.is-scrubbing .tv-transport__knob {
+  width: 2.6rem;
+  height: 2.6rem;
+  margin: -0.8rem 0 0 -1.3rem;
+  background: var(--tv-accent);
+  border: 0.3rem solid #fff;
+}
+
+.tv-transport__progress.is-scrubbing .tv-transport__time {
+  color: #fff;
+  font-weight: 700;
+}
+
 .tv-transport__fill {
   height: 100%;
   border-radius: 0.4rem;
@@ -1268,7 +1285,7 @@ html.tv-mode body {
 .tv-ctx {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 82rem;
+  width: 58rem;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -1282,7 +1299,7 @@ html.tv-mode body {
   display: flex;
   align-items: center;
   gap: 1.6rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.8rem;
 }
 
 .tv-ctx__headtext {
@@ -1303,17 +1320,10 @@ html.tv-mode body {
   font-size: 1.4rem;
 }
 
-.tv-ctx__body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: 2.6rem;
-}
-
-/* Left: the programme, as next to the channel list (same picture width, same people row). */
+/* The programme, as next to the channel list; it gives way when the choices need room. */
 .tv-ctx__details {
-  flex: 0 0 44rem;
-  min-width: 0;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -1323,6 +1333,10 @@ html.tv-mode body {
   min-height: 0;
   padding: 0;
   border-left: 0;
+}
+
+.tv-ctx .tv-details__pic {
+  width: 38rem;
 }
 
 .tv-ctx__plain {
@@ -1340,27 +1354,88 @@ html.tv-mode body {
   overflow: hidden;
 }
 
-/* Right: what the player offers. */
-.tv-ctx__options {
+/* Bottom: the current audio track and subtitles, one line each. */
+.tv-ctx__choices {
+  flex: 0 0 auto;
+  margin-top: 1.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--tv-line);
+}
+
+.tv-ctx__choice {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 0.9rem 1.4rem;
+  border-radius: 0.9rem;
+  font-size: 1.6rem;
+}
+
+.tv-ctx__choice + .tv-ctx__choice {
+  margin-top: 0.4rem;
+}
+
+.tv-ctx__choice > span {
+  flex: 0 0 11rem;
+  color: var(--tv-dim);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tv-ctx__choice > strong {
   flex: 1;
   min-width: 0;
-  padding-left: 2.6rem;
-  border-left: 1px solid var(--tv-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tv-ctx__choice small {
+  margin-left: 0.8rem;
+  color: var(--tv-dim);
+  font-size: 1.2rem;
+  font-weight: 400;
+}
+
+.tv-ctx__choice::after {
+  content: '›';
+  color: var(--tv-dim);
+  font-size: 2rem;
+}
+
+.tv-ctx__choice.is-selected {
+  background: var(--tv-accent-bg);
+}
+
+.tv-ctx__choice.is-selected > span,
+.tv-ctx__choice.is-selected small,
+.tv-ctx__choice.is-selected::after {
+  color: #fff;
+}
+
+/* OK on a line opens its list over the lower part of the menu. */
+.tv-ctx__picker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 34rem;
+  box-sizing: border-box;
+  padding: 2rem 3.4rem 2.6rem 3.2rem;
+  background: #0a0e19;
+  border-top: 1px solid var(--tv-line);
   overflow: hidden;
 }
 
 .tv-ctx__section {
-  margin: 0 0 0.6rem;
-  padding-top: 0.4rem;
+  margin: 0 0 0.8rem;
   color: var(--tv-dim);
   font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-}
-
-.tv-ctx__section:not(:first-child) {
-  margin-top: 1.6rem;
 }
 
 .tv-ctx__row {

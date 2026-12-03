@@ -39,10 +39,14 @@
   plays, position / remaining time, progress with knob, Stop / Rewind / Play-Pause / Forward). Left / Right (and the
   remote's rewind / fast-forward keys) seek; presses in quick succession pile up into one seek and the step grows
   (10 s, 30 s, 1 min, 2 min); OK and the play/pause key pause (the bar stays while paused); Stop and Back return to
-  the live channel (Back on a catchup now does too). Left / Right keep their old meaning while watching live.
+  the live channel (Back on a catchup now does too). Button order: Rewind, Play/Pause, Stop, Forward. Up puts the
+  focus on the progress bar: Left / Right then move it (steps grow with fast presses), OK applies, or it applies by
+  itself after a short pause; Down or Back cancels. While a catchup / recording plays, Up focuses the bar and Down
+  shows the bar (zapping stays on channel up / down); live keeps Up / Down, Left / Right as before.
   Native: `playerStatus`, `embeddedPlayPause`, `embeddedSeekTo`.
-- Android TV context menu (long OK, live or not): programme details as in the channel list on the left, on the right
-  the audio track (only with more than one) and subtitles (only if the stream has any). A choice applies to the
+- Android TV context menu (long OK, live or not): programme details as in the channel list, at the
+  bottom one line each for audio (only with more than one track) and subtitles (only if the stream has any), showing
+  the current choice; OK on a line opens its list, OK on an entry applies it, Back closes the list. A choice applies to the
   running stream only; the next stream starts with the settings again. Native: `getTracks`, `selectAudioTrack`,
   `selectTextTrack`. Long OK no longer toggles the favourite while watching (red / yellow still do; long OK in the
   channel list and the guide is unchanged).
