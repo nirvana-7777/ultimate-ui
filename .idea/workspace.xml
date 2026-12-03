@@ -4,9 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="bumb tar to 8.0.5">
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/ChannelEpg.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/ChannelEpg.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="adapt tv bar">
+      <change beforePath="$PROJECT_DIR$/CHANGES.md" beforeDir="false" afterPath="$PROJECT_DIR$/CHANGES.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/MainMenu.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/MainMenu.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -81,22 +83,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00194" summary="add vod">
-      <option name="closed" value="true" />
-      <created>1795082313197</created>
-      <option name="number" value="00194" />
-      <option name="presentableId" value="LOCAL-00194" />
-      <option name="project" value="LOCAL" />
-      <updated>1795082313197</updated>
-    </task>
-    <task id="LOCAL-00195" summary="add vod">
-      <option name="closed" value="true" />
-      <created>1795082460347</created>
-      <option name="number" value="00195" />
-      <option name="presentableId" value="LOCAL-00195" />
-      <option name="project" value="LOCAL" />
-      <updated>1795082460347</updated>
     </task>
     <task id="LOCAL-00196" summary="add vod">
       <option name="closed" value="true" />
@@ -474,14 +460,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796215647882</updated>
     </task>
-    <option name="localTasksCounter" value="243" />
+    <task id="LOCAL-00243" summary="adapt tv bar">
+      <option name="closed" value="true" />
+      <created>1796217324013</created>
+      <option name="number" value="00243" />
+      <option name="presentableId" value="LOCAL-00243" />
+      <option name="project" value="LOCAL" />
+      <updated>1796217324013</updated>
+    </task>
+    <task id="LOCAL-00244" summary="adapt tv bar">
+      <option name="closed" value="true" />
+      <created>1796218118689</created>
+      <option name="number" value="00244" />
+      <option name="presentableId" value="LOCAL-00244" />
+      <option name="project" value="LOCAL" />
+      <updated>1796218118689</updated>
+    </task>
+    <option name="localTasksCounter" value="245" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add character names" />
     <MESSAGE value="add flags" />
     <MESSAGE value="change to use original mpd" />
     <MESSAGE value="add events tab" />
@@ -506,6 +507,7 @@
     <MESSAGE value="fix tar" />
     <MESSAGE value="add preload" />
     <MESSAGE value="bumb tar to 8.0.5" />
-    <option name="LAST_COMMIT_MESSAGE" value="bumb tar to 8.0.5" />
+    <MESSAGE value="adapt tv bar" />
+    <option name="LAST_COMMIT_MESSAGE" value="adapt tv bar" />
   </component>
 </project>

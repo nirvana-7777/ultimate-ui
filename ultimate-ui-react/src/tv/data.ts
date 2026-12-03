@@ -3,6 +3,8 @@ import type { EPGService } from '@/services/epgService';
 import type { Program } from '@/lib/types';
 import type { DrmInfo } from '@/lib/drm';
 import type { RecordingItem } from '@/lib/recordings';
+import type { EventItem } from '@/lib/events';
+import { resolveEventPlayback } from '@/services/eventsService';
 import { cloudRecordings } from '@/services/recordingsService';
 import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
@@ -342,6 +344,8 @@ export interface PlaybackState {
   catchup: Program | null;
   /** Set while a recording plays; `channel` is then the channel to return to. */
   recording?: RecordingItem | null;
+  /** Set while an event plays; `channel` is then the channel to return to. */
+  event?: EventItem | null;
   status: PlaybackStatus;
   error?: string;
 }
@@ -350,13 +354,13 @@ export interface PlaybackState {
 export function useTvPlayback(service: EPGService, backend: TvBackend) {
   const [state, setState] = useState<PlaybackState>({ channel: null, catchup: null, status: 'idle' });
   const reqId = useRef(0);
-  const last = useRef<{ channel: TvChannel; program: Program | null } | { recording: RecordingItem } | null>(null);
+  const last = useRef<{ channel: TvChannel; program: Program | null } | { recording: RecordingItem } | { event: EventItem } | null>(null);
 
   useEffect(
     () =>
       backend.onState((e) => {
         setState((s) => {
-          if (!s.channel && !s.recording) return s;
+          if (!s.channel && !s.recording && !s.event) return s;
           switch (e.state) {
             case 'buffering':
               return s.status === 'error' ? s : { ...s, status: 'buffering' };
@@ -451,12 +455,38 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
     [backend]
   );
 
+  /** A live (or just ended) event. Like recordings, the channel on screen stays in `state.channel` for Back. */
+  const playEvent = useCallback(
+    async (item: EventItem) => {
+      const id = ++reqId.current;
+      last.current = { event: item };
+      setState((s) => ({ channel: s.channel, catchup: null, event: item, status: 'loading' }));
+      const fail = (error: string) => {
+        if (id === reqId.current) setState((s) => ({ channel: s.channel, catchup: null, event: item, status: 'error', error }));
+      };
+      try {
+        const target = await resolveEventPlayback(item);
+        if (id !== reqId.current) return;
+        await backend.play({
+          url: target.url,
+          title: item.title,
+          subtitle: ['Event', item.subtitle || item.channel].filter(Boolean).join(' · '),
+          drm: target.drm,
+        });
+      } catch (e) {
+        fail(e instanceof Error && e.message ? e.message : 'Wiedergabe fehlgeschlagen');
+      }
+    },
+    [backend]
+  );
+
   const retry = useCallback(() => {
     const l = last.current;
     if (!l) return;
     if ('recording' in l) void playRecording(l.recording);
+    else if ('event' in l) void playEvent(l.event);
     else void start(l.channel, l.program);
-  }, [start, playRecording]);
+  }, [start, playRecording, playEvent]);
 
-  return { state, playChannel, playCatchup, playRecording, retry };
+  return { state, playChannel, playCatchup, playRecording, playEvent, retry };
 }

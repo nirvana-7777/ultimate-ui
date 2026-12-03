@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useRemote } from '../remote';
 import { clamp } from '../format';
 
-export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'recordings' | 'vod' | 'settings';
+export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'events' | 'recordings' | 'vod' | 'settings';
 
 const ENTRIES: { id: MainMenuTarget; label: string; sub?: boolean }[] = [
   { id: 'channels', label: 'Kanäle' },
   { id: 'favorites', label: 'Favoriten', sub: true },
   { id: 'guide', label: 'Programmführer', sub: true },
+  { id: 'events', label: 'Events' },
   { id: 'recordings', label: 'Aufnahmen' },
   { id: 'vod', label: 'VOD' },
   { id: 'settings', label: 'Einstellungen' },
@@ -15,7 +16,7 @@ const ENTRIES: { id: MainMenuTarget; label: string; sub?: boolean }[] = [
 
 /**
  * The one main menu (Menu key, or Left on the groups column): a column at the left edge like the
- * channel groups. Favourites and the programme guide hang under Channels; Settings is always last.
+ * channel groups. Favourites and the programme guide hang under Channels, then Events and Recordings; Settings is always last.
  */
 export function MainMenu({ onSelect, onClose }: { onSelect(target: MainMenuTarget): void; onClose(): void }) {
   const [sel, setSel] = useState(0);

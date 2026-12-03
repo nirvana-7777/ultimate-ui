@@ -26,6 +26,11 @@
   the programme list marks it with "Rec". Recordings in the main menu: groups ("Alle Aufnahmen", then the providers
   that have recordings), the recordings of the group, details with a Play button. Back leaves a recording and
   returns to the channel. Not yet: resume position, deleting recordings, VOD.
+- Events (TV): new main menu entry "Events" between Channels (with Favourites / Programme guide) and Recordings. Same logic
+  as the web page: events of all providers, status derived from start/end (live first, then upcoming, finished last),
+  only a live event can be played. Built like Recordings: groups ("Alle Events", "Live", "Geplant", then the
+  providers that have events), the events of the group, details with logo, tags and a Play button. Back leaves an
+  event and returns to the channel.
 - Android TV launcher entry (LEANBACK_LAUNCHER) and a 320x180 banner, so the app shows as a TV tile, not a square icon.
 
 

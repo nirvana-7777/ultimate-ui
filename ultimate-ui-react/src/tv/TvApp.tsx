@@ -17,12 +17,14 @@ import { Guide } from './components/Guide';
 import { InfoBanner } from './components/InfoBanner';
 import { MainMenu, SettingsMenu, type MainMenuTarget, type SettingsItem } from './components/MainMenu';
 import { NumberEntry, VideoStatus } from './components/Overlays';
+import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
 import type { RecordingItem } from '@/lib/recordings';
+import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'recordings' | 'settings' | 'number';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'settings' | 'number';
 
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
@@ -159,7 +161,7 @@ export default function TvApp() {
   currentUid.current = playback.state.channel?.uid ?? null;
   const stateRef = useRef(playback.state);
   stateRef.current = playback.state;
-  const { playChannel, playRecording } = playback;
+  const { playChannel, playRecording, playEvent } = playback;
   const { markWatched } = prefs;
   const { request: requestEpg } = epg;
 
@@ -179,7 +181,7 @@ export default function TvApp() {
   const select = useCallback(
     (channel: TvChannel) => {
       const st = stateRef.current;
-      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && st.status !== 'error') {
+      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && !st.event && st.status !== 'error') {
         setPending(null);
         showBanner();
         return;
@@ -231,7 +233,7 @@ export default function TvApp() {
 
   // A finished catchup programme returns to the live channel.
   useEffect(() => {
-    if (playback.state.status === 'ended' && (playback.state.catchup || playback.state.recording) && playback.state.channel) {
+    if (playback.state.status === 'ended' && (playback.state.catchup || playback.state.recording || playback.state.event) && playback.state.channel) {
       void playback.playChannel(playback.state.channel);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -260,6 +262,19 @@ export default function TvApp() {
     [closeLayer, playRecording, showToast]
   );
 
+  const playEventItem = useCallback(
+    (item: EventItem) => {
+      const state = eventState(item);
+      if (state === 'upcoming') return showToast('Dieses Event hat noch nicht begonnen');
+      if (state === 'cancelled') return showToast('Dieses Event wurde abgesagt');
+      if (state === 'ended') return showToast('Dieses Event ist beendet');
+      closeLayer();
+      void playEvent(item);
+      showToast(`Event: ${item.title}`, 4000);
+    },
+    [closeLayer, playEvent, showToast]
+  );
+
   const openMainTarget = useCallback(
     (target: MainMenuTarget) => {
       switch (target) {
@@ -276,6 +291,9 @@ export default function TvApp() {
           break;
         case 'guide':
           setLayer('guide');
+          break;
+        case 'events':
+          setLayer('events');
           break;
         case 'recordings':
           setLayer('recordings');
@@ -357,8 +375,8 @@ export default function TvApp() {
           setLayer('number');
           return true;
         case 'back':
-          if (playback.state.recording && playback.state.channel) {
-            // Leaving a recording returns to the channel that was on.
+          if ((playback.state.recording || playback.state.event) && playback.state.channel) {
+            // Leaving a recording or an event returns to the channel that was on.
             void playChannel(playback.state.channel);
           } else if (bannerOn) {
             setBannerOn(false);
@@ -484,6 +502,15 @@ export default function TvApp() {
       )}
 
       {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} />}
+
+      {layer === 'events' && (
+        <EventsPanel
+          providers={catalog.providers}
+          onPlay={playEventItem}
+          onMainMenu={() => setLayer('main')}
+          onClose={closeLayer}
+        />
+      )}
 
       {layer === 'recordings' && (
         <RecordingsPanel
