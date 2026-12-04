@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { ApiError } from '@/lib/api';
 import { clamp } from '../format';
 import { useRemote } from '../remote';
 import type { TvProvider } from '../data';
@@ -87,6 +88,21 @@ const sameRef = (a: NodeRef | null, b: NodeRef | null) => (a && b ? refKey(a) ==
 
 const messageOf = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Konnte nicht geladen werden');
 
+/** Why the provider list is empty: real errors first, else how many providers said "no VOD". */
+function diagnosis(providers: TvProvider[], notFound: number, failed: string[]): string {
+  const lines = failed.slice(0, 8);
+  if (failed.length > lines.length) lines.push(`… und ${failed.length - lines.length} weitere`);
+  if (notFound) {
+    lines.push(
+      notFound === providers.length
+        ? `Alle ${notFound} Provider antworten mit 404 – läuft der UI-Server mit der Route /api/vod-tree?`
+        : `${notFound} von ${providers.length} Providern ohne VOD (404)`
+    );
+  }
+  if (!providers.length) lines.push('Keine Provider im Katalog');
+  return lines.join('\n');
+}
+
 // ------------------------------------------------------------------ panel
 
 interface Props {
@@ -138,6 +154,7 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
     let alive = true;
     const found = new Map<string, VodNode>();
     const failed: string[] = [];
+    let notFound = 0;
     let pending = providers.length;
     const publish = (done: boolean) => {
       if (!alive) return;
@@ -150,8 +167,8 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
                 ...l,
                 entries,
                 status: done ? 'ready' : 'loading',
-                // Nothing found: say why (the first failure), not just that it is empty.
-                error: done && entries.length === 0 && failed.length ? failed[0] : undefined,
+                // Nothing found: say why (every provider's failure), not just that it is empty.
+                error: done && entries.length === 0 ? diagnosis(providers, notFound, failed) : undefined,
               }
             : l
         ),
@@ -164,7 +181,9 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
           if (page.entries.length) found.set(p.key, { kind: 'provider', key: `p:${p.key}`, provider: p.key, name: p.label });
         })
         .catch((e) => {
-          failed.push(`${p.label}: ${messageOf(e)}`);
+          // 404 is how a provider without VOD answers: not worth a line.
+          if (e instanceof ApiError && e.status === 404) notFound += 1;
+          else failed.push(`${p.label}: ${messageOf(e)}`);
         })
         .finally(() => {
           pending -= 1;
@@ -438,7 +457,7 @@ function LevelList({ level, wide, active, showSel = true }: ListProps) {
     return (
       <div className="tv-vod__state">
         <span>{level.ref ? 'Keine Einträge' : 'Keine VOD-Inhalte bei den Providern gefunden'}</span>
-        {level.error && <span className="tv-vod__retry">{level.error}</span>}
+        {level.error && <span className="tv-vod__retry tv-vod__errors">{level.error}</span>}
       </div>
     );
   }

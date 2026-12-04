@@ -1869,3 +1869,9 @@ html.tv-mode body {
   min-height: 0;
   white-space: pre-line;
 }
+
+.tv-vod__errors {
+  white-space: pre-line;
+  font-size: 1.3rem;
+  line-height: 1.5;
+}
