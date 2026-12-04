@@ -12,7 +12,9 @@ def test_root_of_a_provider(client, requests_mock):
 
 
 def test_node_id_keeps_its_slashes_and_encodes_the_rest(client, requests_mock):
-    m = requests_mock.get(f"{BE}/api/providers/rtlplus/vod/video-tv/lane%3A1", json={"entries": []})
+    m = requests_mock.get(
+        f"{BE}/api/providers/rtlplus/vod/video-tv/lane%3A1", json={"entries": []}
+    )
     assert client.get("/api/vod-tree/rtlplus/video-tv/lane:1").status_code == 200
     assert m.called
 
@@ -32,5 +34,9 @@ def test_rejects_bad_input(client):
 
 
 def test_passes_upstream_404(client, requests_mock):
-    requests_mock.get(f"{BE}/api/providers/nope/vod", status_code=404, json={"error": "Provider not found"})
+    requests_mock.get(
+        f"{BE}/api/providers/nope/vod",
+        status_code=404,
+        json={"error": "Provider not found"},
+    )
     assert client.get("/api/vod-tree/nope").status_code == 404
