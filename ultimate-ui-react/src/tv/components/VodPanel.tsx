@@ -137,13 +137,24 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
     if (levels[0].status !== 'loading') return;
     let alive = true;
     const found = new Map<string, VodNode>();
+    const failed: string[] = [];
     let pending = providers.length;
     const publish = (done: boolean) => {
       if (!alive) return;
       const entries = providers.map((p) => found.get(p.key)).filter((x): x is VodNode => !!x);
       setNav((n) => ({
         ...n,
-        levels: n.levels.map((l, i) => (i === 0 ? { ...l, entries, status: done ? 'ready' : 'loading' } : l)),
+        levels: n.levels.map((l, i) =>
+          i === 0
+            ? {
+                ...l,
+                entries,
+                status: done ? 'ready' : 'loading',
+                // Nothing found: say why (the first failure), not just that it is empty.
+                error: done && entries.length === 0 && failed.length ? failed[0] : undefined,
+              }
+            : l
+        ),
       }));
     };
     if (pending === 0) publish(true);
@@ -152,7 +163,9 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
         .then((page) => {
           if (page.entries.length) found.set(p.key, { kind: 'provider', key: `p:${p.key}`, provider: p.key, name: p.label });
         })
-        .catch(() => undefined)
+        .catch((e) => {
+          failed.push(`${p.label}: ${messageOf(e)}`);
+        })
         .finally(() => {
           pending -= 1;
           publish(pending === 0);
@@ -422,7 +435,12 @@ function LevelList({ level, wide, active, showSel = true }: ListProps) {
     );
   }
   if (level.entries.length === 0) {
-    return <div className="tv-vod__state">{level.ref ? 'Keine Einträge' : 'Keine VOD-Inhalte bei den Providern gefunden'}</div>;
+    return (
+      <div className="tv-vod__state">
+        <span>{level.ref ? 'Keine Einträge' : 'Keine VOD-Inhalte bei den Providern gefunden'}</span>
+        {level.error && <span className="tv-vod__retry">{level.error}</span>}
+      </div>
+    );
   }
 
   return (
