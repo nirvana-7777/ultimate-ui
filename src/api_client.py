@@ -446,7 +446,9 @@ class UltimateBackendClient(_BaseClient):
         if size:
             params["size"] = size
         # First calls of a provider fetch live from the upstream: allow it more than the default.
-        return self._request("GET", path, params=params or None, timeout=max(self.timeout, 45))
+        return self._request(
+            "GET", path, params=params or None, timeout=max(self.timeout, 45)
+        )
 
     # -- Recordings and timers (cloud recordings, one provider at a time) ----
     # The backend routes live in routes/recordings.py and routes/timers.py.
