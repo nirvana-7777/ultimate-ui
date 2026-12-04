@@ -6,7 +6,7 @@ import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
 import { TvImage } from './TvImage';
 
-export type TransportKind = 'catchup' | 'recording' | 'event';
+export type TransportKind = 'catchup' | 'recording' | 'event' | 'vod';
 
 interface Props {
   visible: boolean;
@@ -22,7 +22,7 @@ interface Props {
   scrubbing: boolean;
 }
 
-const KIND_LABEL: Record<TransportKind, string> = { catchup: '', recording: 'Aufnahme', event: 'Event' };
+const KIND_LABEL: Record<TransportKind, string> = { catchup: '', recording: 'Aufnahme', event: 'Event', vod: 'VOD' };
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg className="tv-transport__icon" viewBox="0 0 24 24" aria-hidden="true">

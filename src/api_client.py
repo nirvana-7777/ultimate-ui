@@ -424,6 +424,29 @@ class UltimateBackendClient(_BaseClient):
             params=params or None,
         )
 
+    # -- VOD tree (the backend's own browse routes, one provider at a time) ---
+    # The backend route lives in routes/vod.py: root = no content id, otherwise
+    # the id of a node from an earlier answer (it may contain slashes).
+
+    def list_vod_node(
+        self,
+        provider_id: str,
+        content_id: str = "",
+        cursor: Optional[str] = None,
+        size: Optional[int] = None,
+    ) -> Any:
+        """Children of one VOD node (JSON as the backend sends it)."""
+        path = f"/api/providers/{_seg(provider_id)}/vod"
+        node = content_id.lstrip("/")
+        if node:
+            path += "/" + "/".join(_seg(part) for part in node.split("/"))
+        params: Dict[str, Any] = {}
+        if cursor:
+            params["cursor"] = cursor
+        if size:
+            params["size"] = size
+        return self._request("GET", path, params=params or None)
+
     # -- Recordings and timers (cloud recordings, one provider at a time) ----
     # The backend routes live in routes/recordings.py and routes/timers.py.
 

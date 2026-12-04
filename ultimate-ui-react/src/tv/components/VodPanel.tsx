@@ -1,0 +1,559 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { clamp } from '../format';
+import { useRemote } from '../remote';
+import type { TvProvider } from '../data';
+import {
+  cachedVodPage,
+  childRef,
+  durationLabel,
+  episodeTag,
+  loadVodPage,
+  refKey,
+  type NodeRef,
+  type VodNode,
+  type VodPageResult,
+  type VodVideo,
+} from '../vod';
+import { AutoScrollText } from './AutoScrollText';
+import { TvImage, imageSrc } from './TvImage';
+
+/** Pictures are only requested this far around the selection (the list can be long). */
+const IMAGE_WINDOW = 8;
+/** The next page is requested when the selection gets this close to the end. */
+const PREFETCH_AHEAD = 6;
+const PREVIEW_DELAY_MS = 220;
+const POSTER_REM = 20.6;
+/** How many steps channel +/- jump. */
+const PAGE_STEP = 4;
+const MAX_CRUMBS = 4;
+
+// ------------------------------------------------------------------ state
+
+/** One list of the tree: the providers, or the children of a node. */
+interface Level {
+  title: string;
+  /** null for the provider list. */
+  ref: NodeRef | null;
+  entries: VodNode[];
+  cursor: string | null;
+  total: number | null;
+  sel: number;
+  status: 'loading' | 'ready' | 'error';
+  error?: string;
+  more: boolean;
+}
+
+/** Where the viewer is in the tree. Kept by TvApp, so Back from a video returns to the same place. */
+export interface VodNav {
+  levels: Level[];
+  focus: number;
+}
+
+const loadingLevel = (title: string, ref: NodeRef | null): Level => ({
+  title,
+  ref,
+  entries: [],
+  cursor: null,
+  total: null,
+  sel: 0,
+  status: 'loading',
+  more: false,
+});
+
+const readyLevel = (title: string, ref: NodeRef | null, page: VodPageResult): Level => ({
+  title,
+  ref,
+  entries: page.entries,
+  cursor: page.nextCursor,
+  total: page.total,
+  sel: 0,
+  status: 'ready',
+  more: false,
+});
+
+/** A level that already has its first page when it is in the cache (previews fill it), else one that loads. */
+function levelOf(node: VodNode): Level {
+  const ref = childRef(node);
+  const cached = ref ? cachedVodPage(ref) : null;
+  return cached ? readyLevel(node.name, ref, cached) : loadingLevel(node.name, ref);
+}
+
+/** A list with videos in it gets the large cards; one with only categories stays a plain list. */
+const isRich = (level: Level | undefined) => !!level && level.entries.some((e) => e.kind === 'item');
+
+const wrap = (i: number, delta: number, n: number) => (n <= 0 ? 0 : (((i + delta) % n) + n) % n);
+
+const sameRef = (a: NodeRef | null, b: NodeRef | null) => (a && b ? refKey(a) === refKey(b) : a === b);
+
+const messageOf = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Konnte nicht geladen werden');
+
+// ------------------------------------------------------------------ panel
+
+interface Props {
+  providers: TvProvider[];
+  /** Survives the panel: playing a video closes it, Back from the video opens it again where it was. */
+  store: MutableRefObject<VodNav | null>;
+  onPlay(item: VodVideo): void;
+  onMainMenu(): void;
+  onClose(): void;
+}
+
+/**
+ * VOD, navigated like the channel list but straight on the backend's tree: providers, then the
+ * levels below them. Only two lists are visible at a time, the current level and the one behind the
+ * selected entry (a preview that loads while you browse). A level with videos is the right-most
+ * list and shows them as large cards (picture, title, facts, description), scrolled vertically.
+ *
+ * Right / OK opens a category, OK on a video plays it. Left / Back goes up one level (at the
+ * top: the main menu / closes the panel).
+ */
+export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Props) {
+  const [nav, setNav] = useState<VodNav>(
+    () => store.current ?? { levels: [loadingLevel('VOD', null)], focus: 0 }
+  );
+  const [preview, setPreview] = useState<{ key: string; level: Level } | null>(null);
+
+  useEffect(() => {
+    store.current = nav;
+  }, [nav, store]);
+
+  const { levels, focus } = nav;
+  const cur = levels[focus];
+  const rich = isRich(cur);
+  const selNode: VodNode | undefined = cur.entries[cur.sel];
+
+  /** Applies a change to one level, unless the level at that position is not the one the change was made for. */
+  const patch = useCallback((index: number, ref: NodeRef | null, fn: (l: Level) => Level) => {
+    setNav((n) => {
+      const l = n.levels[index];
+      if (!l || !sameRef(l.ref, ref)) return n;
+      return { ...n, levels: n.levels.map((x, i) => (i === index ? fn(x) : x)) };
+    });
+  }, []);
+
+  // ---- providers: only those that answer with VOD content are listed (as they answer)
+
+  useEffect(() => {
+    if (levels[0].status !== 'loading') return;
+    let alive = true;
+    const found = new Map<string, VodNode>();
+    let pending = providers.length;
+    const publish = (done: boolean) => {
+      if (!alive) return;
+      const entries = providers.map((p) => found.get(p.key)).filter((x): x is VodNode => !!x);
+      setNav((n) => ({
+        ...n,
+        levels: n.levels.map((l, i) => (i === 0 ? { ...l, entries, status: done ? 'ready' : 'loading' } : l)),
+      }));
+    };
+    if (pending === 0) publish(true);
+    for (const p of providers) {
+      loadVodPage({ provider: p.key, contentId: '' })
+        .then((page) => {
+          if (page.entries.length) found.set(p.key, { kind: 'provider', key: `p:${p.key}`, provider: p.key, name: p.label });
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          pending -= 1;
+          publish(pending === 0);
+        });
+    }
+    return () => {
+      alive = false;
+    };
+    // Runs once per opening: the provider list is the first thing the panel needs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---- a level the viewer entered before its page had arrived
+
+  const curRefKey = cur.ref ? refKey(cur.ref) : '';
+  useEffect(() => {
+    if (cur.status !== 'loading' || !cur.ref) return;
+    let alive = true;
+    const ref = cur.ref;
+    const at = focus;
+    loadVodPage(ref)
+      .then((page) => alive && patch(at, ref, (l) => ({ ...readyLevel(l.title, ref, page), sel: l.sel })))
+      .catch((e) => alive && patch(at, ref, (l) => ({ ...l, status: 'error', error: messageOf(e) })));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, cur.status, curRefKey]);
+
+  // ---- more pages while the selection nears the end
+
+  useEffect(() => {
+    if (cur.status !== 'ready' || !cur.ref || !cur.cursor || cur.more) return;
+    if (cur.sel < cur.entries.length - PREFETCH_AHEAD) return;
+    const ref = cur.ref;
+    const cursor = cur.cursor;
+    const at = focus;
+    patch(at, ref, (l) => ({ ...l, more: true }));
+    loadVodPage(ref, cursor)
+      .then((page) =>
+        patch(at, ref, (l) => {
+          const known = new Set(l.entries.map((e) => e.key));
+          return {
+            ...l,
+            entries: [...l.entries, ...page.entries.filter((e) => !known.has(e.key))],
+            cursor: page.nextCursor,
+            total: page.total ?? l.total,
+            more: false,
+          };
+        })
+      )
+      // A failing page stops the paging instead of asking again and again.
+      .catch(() => patch(at, ref, (l) => ({ ...l, cursor: null, more: false })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, cur.sel, cur.entries.length, cur.cursor, cur.more, cur.status]);
+
+  // ---- preview: the children of the selected entry (not for a list that already shows videos)
+
+  const previewRef = !rich ? childRef(selNode) : null;
+  const previewKey = previewRef ? refKey(previewRef) : null;
+  useEffect(() => {
+    if (!previewRef || !selNode || !previewKey) {
+      setPreview(null);
+      return;
+    }
+    const title = selNode.name;
+    const cached = cachedVodPage(previewRef);
+    if (cached) {
+      setPreview({ key: previewKey, level: readyLevel(title, previewRef, cached) });
+      return;
+    }
+    setPreview({ key: previewKey, level: loadingLevel(title, previewRef) });
+    let alive = true;
+    // Holding Down must not fire a request per entry: only the one the selection rests on is asked for.
+    const timer = window.setTimeout(() => {
+      loadVodPage(previewRef)
+        .then((page) => alive && setPreview({ key: previewKey, level: readyLevel(title, previewRef, page) }))
+        .catch((e) => alive && setPreview({ key: previewKey, level: { ...loadingLevel(title, previewRef), status: 'error', error: messageOf(e) } }));
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey]);
+
+  const shownPreview = preview && preview.key === previewKey ? preview.level : null;
+
+  // ---- keys
+
+  const moveSel = useCallback((delta: number) => {
+    setNav((n) => {
+      const l = n.levels[n.focus];
+      const len = l.entries.length;
+      if (!len) return n;
+      // A list that is fully loaded wraps around; one that still has pages stops at its ends.
+      const sel = Math.abs(delta) === 1 && !l.cursor ? wrap(l.sel, delta, len) : clamp(l.sel + delta, 0, len - 1);
+      if (sel === l.sel) return n;
+      return { ...n, levels: n.levels.map((x, i) => (i === n.focus ? { ...x, sel } : x)) };
+    });
+  }, []);
+
+  const up = useCallback(() => {
+    setNav((n) => (n.focus > 0 ? { levels: n.levels.slice(0, n.focus), focus: n.focus - 1 } : n));
+  }, []);
+
+  const enter = useCallback(() => {
+    if (cur.status === 'error') {
+      setNav((n) => ({ ...n, levels: n.levels.map((x, i) => (i === n.focus ? { ...x, status: 'loading', error: undefined } : x)) }));
+      return;
+    }
+    if (!selNode || !childRef(selNode)) return;
+    const child = levelOf(selNode);
+    setNav((n) => ({ levels: [...n.levels.slice(0, n.focus + 1), child], focus: n.focus + 1 }));
+  }, [cur.status, selNode]);
+
+  useRemote((e) => {
+    switch (e.key) {
+      case 'back':
+        if (focus > 0) up();
+        else onClose();
+        break;
+      case 'menu':
+        onMainMenu();
+        break;
+      case 'left':
+        if (focus > 0) up();
+        else onMainMenu();
+        break;
+      case 'right':
+        enter();
+        break;
+      case 'ok':
+      case 'playPause':
+        if (selNode?.kind === 'item') onPlay(selNode);
+        else if (e.key === 'ok') enter();
+        break;
+      case 'up':
+        moveSel(-1);
+        break;
+      case 'down':
+        moveSel(1);
+        break;
+      case 'channelUp':
+        moveSel(-PAGE_STEP);
+        break;
+      case 'channelDown':
+        moveSel(PAGE_STEP);
+        break;
+      default:
+        break;
+    }
+    return true;
+  });
+
+  // ---- what is shown: the focused level and its neighbour
+
+  /** A list of videos is always the right-hand list; the level it belongs to stays on the left. */
+  const left = rich ? levels[focus - 1] ?? cur : cur;
+  const right = rich ? cur : shownPreview;
+  const rightRich = isRich(right ?? undefined);
+
+  const crumbs = useMemo(() => {
+    const trail = levels.slice(1, focus + 1).map((l) => l.title);
+    const cut = trail.length > MAX_CRUMBS;
+    return { cut, trail: cut ? trail.slice(-MAX_CRUMBS) : trail };
+  }, [levels, focus]);
+
+  const count = cur.entries.length
+    ? `${cur.sel + 1} / ${cur.total && cur.total >= cur.entries.length ? cur.total : cur.entries.length}${cur.total ? '' : cur.cursor ? '+' : ''}`
+    : '';
+
+  return (
+    <div className={`tv-panel tv-vod ${rightRich ? 'is-rich' : ''}`} role="dialog" aria-label="VOD">
+      <div className="tv-vod__head">
+        <div className="tv-vod__crumbs">
+          <b>VOD</b>
+          {crumbs.cut && <span> › …</span>}
+          {crumbs.trail.map((t, i) => (
+            <span key={`${i}:${t}`}>
+              {' › '}
+              {i === crumbs.trail.length - 1 ? <b>{t}</b> : t}
+            </span>
+          ))}
+        </div>
+        {count && <div className="tv-vod__count">{count}</div>}
+      </div>
+
+      <div className="tv-vod__cols">
+        <div className={`tv-vod__col tv-vod__col--left ${rich ? '' : 'is-active'}`}>
+          <LevelList key={`L:${left.ref ? refKey(left.ref) : 'providers'}`} level={left} wide={false} active={!rich} />
+        </div>
+        <div className={`tv-vod__col tv-vod__col--right ${rich ? 'is-active' : ''}`}>
+          {right && (
+            <div className="tv-vod__fade" key={`R:${right.ref ? refKey(right.ref) : ''}`}>
+              <LevelList level={right} wide={rightRich} active={rich} showSel={rich} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="tv-vod__hint">
+        {selNode?.kind === 'item' ? (
+          <>
+            <b>OK</b> Abspielen · <b>←</b> Zurück · <b>Menü</b> Hauptmenü
+          </>
+        ) : (
+          <>
+            <b>OK</b> / <b>→</b> Öffnen · <b>←</b> {focus > 0 ? 'Zurück' : 'Hauptmenü'}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ lists
+
+/** Keeps the selected entry in the middle of the list (jumps when the list has just appeared). */
+function useCenterScroll(box: React.RefObject<HTMLDivElement>, sel: number, count: number) {
+  const first = useRef(true);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const row = el.querySelector<HTMLElement>(`[data-idx="${sel}"]`);
+    if (!row) return;
+    const max = Math.max(0, el.scrollHeight - el.clientHeight);
+    const top = clamp(row.offsetTop - (el.clientHeight - row.offsetHeight) / 2, 0, max);
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: first.current ? 'auto' : 'smooth' });
+    else el.scrollTop = top;
+    first.current = false;
+  }, [box, sel, count]);
+}
+
+interface ListProps {
+  level: Level;
+  /** Large cards for videos (only the right-hand list). */
+  wide: boolean;
+  /** This list has the focus. */
+  active: boolean;
+  /** Shows the selection even without focus (the left list always does). */
+  showSel?: boolean;
+}
+
+function LevelList({ level, wide, active, showSel = true }: ListProps) {
+  const box = useRef<HTMLDivElement>(null);
+  useCenterScroll(box, level.sel, level.entries.length);
+
+  if (level.status === 'loading' && level.entries.length === 0) {
+    return (
+      <div className="tv-vod__state">
+        <div className="tv-spinner tv-vod__spin" />
+        <span>Wird geladen …</span>
+      </div>
+    );
+  }
+  if (level.status === 'error') {
+    return (
+      <div className="tv-vod__state">
+        <span>{level.error ?? 'Konnte nicht geladen werden'}</span>
+        {active && (
+          <span className="tv-vod__retry">
+            <b>OK</b> Erneut versuchen
+          </span>
+        )}
+      </div>
+    );
+  }
+  if (level.entries.length === 0) {
+    return <div className="tv-vod__state">{level.ref ? 'Keine Einträge' : 'Keine VOD-Inhalte bei den Providern gefunden'}</div>;
+  }
+
+  return (
+    <div className="tv-vod__scroll" ref={box}>
+      {level.entries.map((node, i) => {
+        const selected = showSel && i === level.sel;
+        return wide && node.kind === 'item' ? (
+          <VodCard key={node.key} index={i} item={node} selected={selected} near={Math.abs(i - level.sel) <= IMAGE_WINDOW} />
+        ) : (
+          <VodRow key={node.key} index={i} node={node} selected={selected} near={Math.abs(i - level.sel) <= IMAGE_WINDOW} />
+        );
+      })}
+      {level.status === 'loading' && <div className="tv-vod__more">Wird geladen …</div>}
+      {level.more && <div className="tv-vod__more">Weitere werden geladen …</div>}
+    </div>
+  );
+}
+
+const FolderIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="tv-vod-row__glyph">
+    <path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.2h7A2.5 2.5 0 0 1 21 8.7v8.8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" />
+  </svg>
+);
+
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="tv-vod-row__glyph">
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+  </svg>
+);
+
+/** Compact line: provider, category, or a video in a narrow list. */
+function VodRow({ node, index, selected, near }: { node: VodNode; index: number; selected: boolean; near: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const logo = node.kind === 'provider' ? undefined : node.logo;
+  const sub =
+    node.kind === 'category'
+      ? node.childCount
+        ? `${node.childCount}`
+        : undefined
+      : node.kind === 'item'
+        ? [episodeTag(node), durationLabel(node.durationSeconds)].filter(Boolean).join(' · ')
+        : undefined;
+  return (
+    <div className={`tv-vod-row ${selected ? 'is-selected' : ''}`} data-idx={index}>
+      <div className="tv-vod-row__icon">
+        {logo && near && !failed ? (
+          <TvImage key={logo} url={logo} widthRem={4.4} minPx={96} onFail={() => setFailed(true)} />
+        ) : node.kind === 'item' ? (
+          <PlayIcon />
+        ) : (
+          <FolderIcon />
+        )}
+      </div>
+      <span className="tv-vod-row__name">{node.name}</span>
+      {sub && <span className="tv-vod-row__sub">{sub}</span>}
+      {node.kind !== 'item' && <span className="tv-vod-row__chev">›</span>}
+    </div>
+  );
+}
+
+/** Large card: picture on the left, title, facts and description on the right. */
+function VodCard({ item, index, selected, near }: { item: VodVideo; index: number; selected: boolean; near: boolean }) {
+  const tag = episodeTag(item);
+  const duration = durationLabel(item.durationSeconds);
+  const genres = item.genres.slice(0, 3).join(' · ');
+  // The selected card also tells who made it, in the description that scrolls by itself.
+  const credits = [item.director ? `Regie: ${item.director}` : '', item.cast.length ? `Besetzung: ${item.cast.slice(0, 8).join(', ')}` : '']
+    .filter(Boolean)
+    .join('\n');
+  const text = item.description ?? '';
+  const full = selected && credits ? (text ? `${text}\n\n${credits}` : credits) : text;
+
+  return (
+    <div className={`tv-vod-card ${selected ? 'is-selected' : ''} ${item.seriesTitle ? 'has-eyebrow' : ''}`} data-idx={index}>
+      <div className="tv-vod-card__pic">
+        <Poster url={item.logo} title={item.name} near={near} />
+        {tag && <span className="tv-vod-card__chip tv-vod-card__chip--tag">{tag}</span>}
+        {duration && <span className="tv-vod-card__chip tv-vod-card__chip--time">{duration}</span>}
+      </div>
+      <div className="tv-vod-card__body">
+        {item.seriesTitle && <div className="tv-vod-card__eyebrow">{item.seriesTitle}</div>}
+        <div className="tv-vod-card__title">{item.name}</div>
+        <div className="tv-vod-card__meta">
+          {item.year && <span>{item.year}</span>}
+          {item.rating && <span className="tv-tag">{item.rating}</span>}
+          {genres && <span className="tv-vod-card__genres">{genres}</span>}
+          {item.free && <span className="tv-tag">Gratis</span>}
+          {item.paid && <span className="tv-tag">Kostenpflichtig</span>}
+        </div>
+        {full &&
+          (selected ? (
+            <AutoScrollText key={item.key} text={full} className="tv-vod-card__desc is-scroll" />
+          ) : (
+            <p className="tv-vod-card__desc">{full}</p>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The picture. Landscape pictures fill the frame; portrait posters are shown whole over a blurred copy
+ * of themselves instead of being cropped to a strip.
+ */
+function Poster({ url, title, near }: { url?: string; title: string; near: boolean }) {
+  const [portrait, setPortrait] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!url || failed || !near) {
+    return (
+      <div className="tv-vod-card__ph">
+        <span>{title.trim().charAt(0).toUpperCase()}</span>
+      </div>
+    );
+  }
+  return (
+    <>
+      {portrait && (
+        <div
+          className="tv-vod-card__blur"
+          style={{ backgroundImage: `url("${imageSrc(url, POSTER_REM, 480).replace(/"/g, '%22')}")` }}
+        />
+      )}
+      <TvImage
+        key={url}
+        url={url}
+        widthRem={POSTER_REM}
+        minPx={480}
+        className={portrait ? 'is-portrait' : ''}
+        onLoad={(img) => setPortrait(img.naturalHeight > img.naturalWidth * 1.1)}
+        onFail={() => setFailed(true)}
+      />
+    </>
+  );
+}

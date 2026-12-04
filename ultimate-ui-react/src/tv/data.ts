@@ -5,6 +5,7 @@ import type { DrmInfo } from '@/lib/drm';
 import type { RecordingItem } from '@/lib/recordings';
 import type { EventItem } from '@/lib/events';
 import { resolveEventPlayback } from '@/services/eventsService';
+import { episodeTag, resolveVodPlayback, type VodVideo } from './vod';
 import { cloudRecordings } from '@/services/recordingsService';
 import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
@@ -388,6 +389,8 @@ export interface PlaybackState {
   recording?: RecordingItem | null;
   /** Set while an event plays; `channel` is then the channel to return to. */
   event?: EventItem | null;
+  /** Set while a VOD video plays; `channel` is then the channel to return to. */
+  vod?: VodVideo | null;
   status: PlaybackStatus;
   error?: string;
 }
@@ -396,13 +399,13 @@ export interface PlaybackState {
 export function useTvPlayback(service: EPGService, backend: TvBackend) {
   const [state, setState] = useState<PlaybackState>({ channel: null, catchup: null, status: 'idle' });
   const reqId = useRef(0);
-  const last = useRef<{ channel: TvChannel; program: Program | null } | { recording: RecordingItem } | { event: EventItem } | null>(null);
+  const last = useRef<{ channel: TvChannel; program: Program | null } | { recording: RecordingItem } | { event: EventItem } | { vod: VodVideo } | null>(null);
 
   useEffect(
     () =>
       backend.onState((e) => {
         setState((s) => {
-          if (!s.channel && !s.recording && !s.event) return s;
+          if (!s.channel && !s.recording && !s.event && !s.vod) return s;
           switch (e.state) {
             case 'buffering':
               return s.status === 'error' ? s : { ...s, status: 'buffering' };
@@ -522,13 +525,39 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
     [backend]
   );
 
+  /** A VOD video. Like recordings and events, the channel on screen stays in `state.channel` for Back. */
+  const playVod = useCallback(
+    async (item: VodVideo) => {
+      const id = ++reqId.current;
+      last.current = { vod: item };
+      setState((s) => ({ channel: s.channel, catchup: null, vod: item, status: 'loading' }));
+      const fail = (error: string) => {
+        if (id === reqId.current) setState((s) => ({ channel: s.channel, catchup: null, vod: item, status: 'error', error }));
+      };
+      try {
+        const target = await resolveVodPlayback(item);
+        if (id !== reqId.current) return;
+        await backend.play({
+          url: target.url,
+          title: item.name,
+          subtitle: ['VOD', episodeTag(item), item.seriesTitle].filter(Boolean).join(' · '),
+          drm: target.drm,
+        });
+      } catch (e) {
+        fail(e instanceof Error && e.message ? e.message : 'Wiedergabe fehlgeschlagen');
+      }
+    },
+    [backend]
+  );
+
   const retry = useCallback(() => {
     const l = last.current;
     if (!l) return;
     if ('recording' in l) void playRecording(l.recording);
     else if ('event' in l) void playEvent(l.event);
+    else if ('vod' in l) void playVod(l.vod);
     else void start(l.channel, l.program);
-  }, [start, playRecording, playEvent]);
+  }, [start, playRecording, playEvent, playVod]);
 
-  return { state, playChannel, playCatchup, playRecording, playEvent, retry };
+  return { state, playChannel, playCatchup, playRecording, playEvent, playVod, retry };
 }

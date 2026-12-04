@@ -1094,6 +1094,43 @@ def api_list_events(provider):
 
 
 # ---------------------------------------------------------------------------
+# VOD tree proxy (Ultimate Backend browse routes, Android TV)
+# ---------------------------------------------------------------------------
+# Not to be confused with /api/vod/* (the crawler's library). The TV walks the
+# backend's tree itself; playback talks to the backend directly.
+_VOD_NODE_MAX = 1024
+
+
+def _vod_node_id(content_id: str) -> str:
+    """Node id from the URL, checked before it becomes part of an upstream path."""
+    node = content_id.strip()
+    if len(node) > _VOD_NODE_MAX or any(ord(c) < 32 for c in node):
+        raise ClientError("invalid VOD node identifier")
+    if any(part in (".", "..") for part in node.split("/")):
+        raise ClientError("invalid VOD node identifier")
+    return node
+
+
+@app.route("/api/vod-tree/<provider>", defaults={"content_id": ""}, methods=["GET"])
+@app.route("/api/vod-tree/<provider>/<path:content_id>", methods=["GET"])
+def api_vod_tree(provider, content_id):
+    cursor = (request.args.get("cursor") or "").strip()
+    if len(cursor) > 2048:
+        raise ClientError("cursor is too long")
+    raw_size = (request.args.get("size") or "").strip()
+    size = None
+    if raw_size:
+        if not raw_size.isdigit() or not 1 <= int(raw_size) <= 100:
+            raise ClientError("size must be between 1 and 100")
+        size = int(raw_size)
+    return jsonify(
+        get_ultimate_backend_client().list_vod_node(
+            _rec_provider(provider), _vod_node_id(content_id), cursor or None, size
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
 # Catchup download proxy
 # ---------------------------------------------------------------------------
 # The browser fetches catchup manifests directly from the Ultimate Backend

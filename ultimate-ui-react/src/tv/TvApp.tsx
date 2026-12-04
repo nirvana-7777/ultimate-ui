@@ -24,13 +24,15 @@ import { NumberEntry, VideoStatus } from './components/Overlays';
 import { TransportBar, type TransportKind } from './components/TransportBar';
 import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
+import { VodPanel, type VodNav } from './components/VodPanel';
+import { episodeTag, durationLabel, type VodVideo } from './vod';
 import type { RecordingItem } from '@/lib/recordings';
 import type { NativeTracks } from '@/lib/nativePlayer';
 import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'settings' | 'number' | 'context';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'settings' | 'number' | 'context';
 
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
@@ -73,6 +75,9 @@ export default function TvApp() {
   const [pending, setPending] = useState<TvChannel | null>(null);
   /** Audio and subtitle tracks for the context menu (null until the player has reported them). */
   const [tracks, setTracks] = useState<NativeTracks | null>(null);
+
+  /** Where the viewer is in the VOD tree: kept while a video plays, so Back returns to the same place. */
+  const vodStore = useRef<VodNav | null>(null);
 
   const bannerTimer = useRef<number>();
   const toastTimer = useRef<number>();
@@ -173,12 +178,12 @@ export default function TvApp() {
   const current = playback.state.channel;
 
   /** Catchup, recording or event: everything that is not the live picture of a channel. */
-  const nonLive = !!(playback.state.catchup || playback.state.recording || playback.state.event);
+  const nonLive = !!(playback.state.catchup || playback.state.recording || playback.state.event || playback.state.vod);
   const transport = useTransport(
     backend,
     nonLive,
     bannerOn,
-    `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}`
+    `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}|${playback.state.vod?.key ?? ''}`
   );
   keepBanner.current = nonLive && (transport.status?.playing === false || transport.barFocus);
 
@@ -188,7 +193,7 @@ export default function TvApp() {
   currentUid.current = playback.state.channel?.uid ?? null;
   const stateRef = useRef(playback.state);
   stateRef.current = playback.state;
-  const { playChannel, playRecording, playEvent } = playback;
+  const { playChannel, playRecording, playEvent, playVod } = playback;
   const { markWatched } = prefs;
   const { request: requestEpg } = epg;
 
@@ -208,7 +213,7 @@ export default function TvApp() {
   const select = useCallback(
     (channel: TvChannel) => {
       const st = stateRef.current;
-      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && !st.event && st.status !== 'error') {
+      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && !st.event && !st.vod && st.status !== 'error') {
         setPending(null);
         showBanner();
         return;
@@ -250,10 +255,12 @@ export default function TvApp() {
     [prefs, showToast]
   );
 
-  /** Stop / Back on a catchup, recording or event: back to the live channel that was on. */
+  /** Stop / Back on a catchup, recording, event or VOD video: back to the live channel that was on. */
   const backToLive = useCallback(() => {
-    const channel = stateRef.current.channel;
-    if (channel) play(channel);
+    const st = stateRef.current;
+    if (st.channel) play(st.channel);
+    // A video from the VOD tree returns to the tree, at the place it was started from.
+    if (st.vod) setLayer('vod');
   }, [play]);
 
   const seekBy = useCallback(
@@ -324,10 +331,15 @@ export default function TvApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channels]);
 
-  // A finished catchup programme returns to the live channel.
+  // A finished catchup programme (or recording, event, video) returns to the live channel.
   useEffect(() => {
-    if (playback.state.status === 'ended' && (playback.state.catchup || playback.state.recording || playback.state.event) && playback.state.channel) {
+    if (
+      playback.state.status === 'ended' &&
+      (playback.state.catchup || playback.state.recording || playback.state.event || playback.state.vod) &&
+      playback.state.channel
+    ) {
       void playback.playChannel(playback.state.channel);
+      if (playback.state.vod) setLayer('vod');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback.state.status]);
@@ -368,6 +380,15 @@ export default function TvApp() {
     [closeLayer, playEvent, showToast]
   );
 
+  const playVodItem = useCallback(
+    (item: VodVideo) => {
+      closeLayer();
+      void playVod(item);
+      showToast(`VOD: ${item.name}`, 4000);
+    },
+    [closeLayer, playVod, showToast]
+  );
+
   const openMainTarget = useCallback(
     (target: MainMenuTarget) => {
       switch (target) {
@@ -394,9 +415,11 @@ export default function TvApp() {
         case 'settings':
           setLayer('settings');
           break;
+        case 'vod':
+          setLayer('vod');
+          break;
         default:
-          // VOD has no TV screen yet: the entry is in place, the screen follows.
-          showToast('VOD ist auf dem Fernseher noch nicht verfügbar');
+          break;
       }
     },
     [prefs.favorites.length, showToast]
@@ -583,21 +606,29 @@ export default function TvApp() {
   const shown = pending ?? current;
 
   const st = playback.state;
-  const transportKind: TransportKind = st.recording ? 'recording' : st.event ? 'event' : 'catchup';
-  const transportTitle = st.recording?.title ?? st.event?.title ?? st.catchup?.title ?? '';
+  const transportKind: TransportKind = st.recording ? 'recording' : st.event ? 'event' : st.vod ? 'vod' : 'catchup';
+  const transportTitle = st.recording?.title ?? st.event?.title ?? st.vod?.name ?? st.catchup?.title ?? '';
   const transportMeta = st.recording
     ? (st.recording.channelName ?? '')
     : st.event
       ? [st.event.subtitle, st.event.channel].filter(Boolean).join(' · ')
-      : [st.channel?.display_name, st.catchup?.start_time_local].filter(Boolean).join(' · ');
+      : st.vod
+        ? [st.vod.seriesTitle, episodeTag(st.vod), durationLabel(st.vod.durationSeconds)].filter(Boolean).join(' · ')
+        : [st.channel?.display_name, st.catchup?.start_time_local].filter(Boolean).join(' · ');
 
   // The programme the context menu describes: the catchup programme, or what runs on the channel now.
-  const contextItem = st.catchup ? toTimed([st.catchup])[0] ?? null : st.recording || st.event || !current ? null : epg.nowNext(current, now).now;
+  const contextItem = st.catchup ? toTimed([st.catchup])[0] ?? null : st.recording || st.event || st.vod || !current ? null : epg.nowNext(current, now).now;
   const contextInfo: ContextInfo | null = st.recording
     ? { title: st.recording.title, subtitle: [st.recording.episodeName, st.recording.channelName].filter(Boolean).join(' · '), description: st.recording.plot }
     : st.event
       ? { title: st.event.title, subtitle: st.event.subtitle || st.event.channel, description: st.event.description }
-      : null;
+      : st.vod
+        ? {
+            title: st.vod.name,
+            subtitle: [st.vod.seriesTitle, episodeTag(st.vod), st.vod.year].filter(Boolean).join(' · '),
+            description: st.vod.description,
+          }
+        : null;
 
   return (
     <div className="tv-root">
@@ -694,7 +725,7 @@ export default function TvApp() {
 
       {layer === 'context' && (
         <ContextMenu
-          channel={st.recording || st.event ? null : current}
+          channel={st.recording || st.event || st.vod ? null : current}
           item={contextItem}
           info={contextInfo}
           tracks={tracks}
@@ -720,6 +751,16 @@ export default function TvApp() {
         <RecordingsPanel
           providers={catalog.providers}
           onPlay={playRecordingItem}
+          onMainMenu={() => setLayer('main')}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'vod' && (
+        <VodPanel
+          providers={catalog.providers}
+          store={vodStore}
+          onPlay={playVodItem}
           onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
         />

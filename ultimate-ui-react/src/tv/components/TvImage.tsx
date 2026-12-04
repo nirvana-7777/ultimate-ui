@@ -25,6 +25,8 @@ interface Props {
   cache?: boolean;
   /** Neither the scaled nor the original URL could be loaded. */
   onFail?: () => void;
+  /** The picture arrived (its natural size is known). */
+  onLoad?: (img: HTMLImageElement) => void;
 }
 
 /**
@@ -32,7 +34,7 @@ interface Props {
  * back to the original URL if the scaled one fails, and reports a final failure.
  * Key it by URL: it keeps no state across different images.
  */
-export function TvImage({ url, widthRem, minPx = 0, className, alt = '', cache = false, onFail }: Props) {
+export function TvImage({ url, widthRem, minPx = 0, className, alt = '', cache = false, onFail, onLoad }: Props) {
   const [original, setOriginal] = useState(false);
   const src = original ? url : imageSrc(url, widthRem, minPx);
   const cached = useCachedImage(cache ? src : undefined);
@@ -44,6 +46,7 @@ export function TvImage({ url, widthRem, minPx = 0, className, alt = '', cache =
       src={shown}
       alt={alt}
       decoding="async"
+      onLoad={onLoad ? (e) => onLoad(e.currentTarget) : undefined}
       onError={() => {
         if (!original && src !== url) setOriginal(true);
         else onFail?.();

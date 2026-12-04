@@ -1,0 +1,240 @@
+import { api } from '@/lib/api';
+import { resolveManifest } from '@/services/manifestService';
+import type { PlaybackTarget } from '@/services/recordingsService';
+
+/**
+ * VOD on the TV: the tree of the Ultimate Backend is walked directly
+ * (GET /api/providers/<p>/vod and .../vod/<content_id>), the same way the Kodi addon does it.
+ * The backend answers a mix of categories (type "vod_category") and playable items (type "vod").
+ */
+
+// ------------------------------------------------------------------ model
+
+/** A provider as the first level of the tree. */
+export interface VodProviderNode {
+  kind: 'provider';
+  key: string;
+  provider: string;
+  name: string;
+}
+
+/** A browsable node: category, collection, series, season ... */
+export interface VodCategoryNode {
+  kind: 'category';
+  key: string;
+  provider: string;
+  id: string;
+  name: string;
+  logo?: string;
+  description?: string;
+  childCount?: number;
+}
+
+/** A playable leaf: movie, episode, documentary ... */
+export interface VodVideo {
+  kind: 'item';
+  key: string;
+  provider: string;
+  id: string;
+  name: string;
+  logo?: string;
+  description?: string;
+  durationSeconds?: number;
+  year?: number;
+  rating?: string;
+  genres: string[];
+  cast: string[];
+  director?: string;
+  season?: number;
+  episode?: number;
+  seriesTitle?: string;
+  /** Needs a rental or purchase. */
+  paid: boolean;
+  free: boolean;
+}
+
+export type VodNode = VodProviderNode | VodCategoryNode | VodVideo;
+
+export interface VodPageResult {
+  entries: VodNode[];
+  nextCursor: string | null;
+  total: number | null;
+}
+
+/** Where the children of a node live. null = nothing below it (a video). */
+export interface NodeRef {
+  provider: string;
+  /** '' = the provider's root. */
+  contentId: string;
+}
+
+export function childRef(node: VodNode | undefined): NodeRef | null {
+  if (!node) return null;
+  if (node.kind === 'provider') return { provider: node.provider, contentId: '' };
+  if (node.kind === 'category') return { provider: node.provider, contentId: node.id };
+  return null;
+}
+
+export const refKey = (r: NodeRef) => `${r.provider}\u0000${r.contentId}`;
+
+// ------------------------------------------------------------ normalising
+
+const pick = (o: any, ...keys: string[]) => {
+  for (const k of keys) if (o?.[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
+  return undefined;
+};
+const str = (v: unknown): string | undefined => {
+  const s = v === undefined || v === null ? '' : String(v).trim();
+  return s || undefined;
+};
+const num = (v: unknown): number | undefined => {
+  const n = Number(v);
+  return v === undefined || v === null || v === '' || !Number.isFinite(n) || n === 0 ? undefined : n;
+};
+const list = (v: unknown): string[] =>
+  Array.isArray(v) ? v.map((x) => str(typeof x === 'object' ? (x as any)?.name : x)).filter((x): x is string => !!x) : [];
+
+/** The backend mixes casings: categories are snake_case, items carry PascalCase fields plus snake_case ones. */
+export function normalizeNode(raw: any, provider: string): VodNode | null {
+  const id = str(pick(raw, 'id', 'Id'));
+  if (!id) return null;
+  const name = str(pick(raw, 'name', 'Name')) ?? id;
+  const type = str(raw?.type) ?? 'vod';
+
+  if (type === 'vod_category') {
+    return {
+      kind: 'category',
+      key: `c:${id}`,
+      provider,
+      id,
+      name,
+      logo: str(pick(raw, 'logo_url', 'LogoUrl')),
+      description: str(pick(raw, 'description', 'Description')),
+      childCount: num(raw.child_count),
+    };
+  }
+
+  const genres = list(raw.genres);
+  const genre = str(pick(raw, 'genre', 'Genre'));
+  if (!genres.length && genre) genres.push(genre);
+  const duration = num(raw.duration_seconds) ?? (num(raw.duration_minutes) ? num(raw.duration_minutes)! * 60 : undefined);
+
+  return {
+    kind: 'item',
+    key: `v:${id}`,
+    provider,
+    id,
+    name,
+    logo: str(pick(raw, 'LogoUrl', 'logo_url', 'poster_url', 'thumbnail_url')),
+    // Description is short, long_description is the full text; the longer one wins.
+    description: [str(pick(raw, 'long_description')), str(pick(raw, 'description', 'Description'))]
+      .filter((x): x is string => !!x)
+      .sort((a, b) => b.length - a.length)[0],
+    durationSeconds: duration,
+    year: num(raw.release_year),
+    rating: str(raw.rating),
+    genres,
+    cast: list(raw.cast),
+    director: str(raw.director),
+    season: num(raw.season_number),
+    episode: num(raw.episode_number),
+    seriesTitle: str(raw.series_title),
+    paid: raw.RequiresPayment === true,
+    free: raw.IsFree === true,
+  };
+}
+
+// ------------------------------------------------------------------ loading
+
+const PAGE_TTL_MS = 10 * 60_000;
+const REQUEST_TIMEOUT_MS = 25_000;
+
+const seg = encodeURIComponent;
+
+/** Like the Kodi addon: no leading slash, slashes inside the id stay path separators. */
+function nodePath(provider: string, contentId: string): string {
+  const id = contentId.replace(/^\/+/, '');
+  const base = `/api/vod-tree/${seg(provider)}`;
+  return id ? `${base}/${id.split('/').map(seg).join('/')}` : base;
+}
+
+const pages = new Map<string, { at: number; page: VodPageResult }>();
+const inflight = new Map<string, Promise<VodPageResult>>();
+
+async function fetchPage(ref: NodeRef, cursor: string | null): Promise<VodPageResult> {
+  const ctl = new AbortController();
+  const timer = window.setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const q = cursor ? `?cursor=${seg(cursor)}` : '';
+    const data = await api.get<any>(`${nodePath(ref.provider, ref.contentId)}${q}`, { signal: ctl.signal });
+    const raw: any[] = Array.isArray(data?.entries) ? data.entries : [];
+    const seen = new Set<string>();
+    const entries: VodNode[] = [];
+    for (const r of raw) {
+      const n = normalizeNode(r, ref.provider);
+      if (n && !seen.has(n.key)) {
+        seen.add(n.key);
+        entries.push(n);
+      }
+    }
+    return { entries, nextCursor: str(data?.next_cursor) ?? null, total: num(data?.total) ?? null };
+  } catch (e) {
+    if (ctl.signal.aborted) throw new Error('Zeitüberschreitung beim Laden');
+    throw e;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * One page of a node. The first page is kept for ten minutes (browsing back and forth, previews and
+ * the provider probe share it); later pages always go to the server. Concurrent calls share one request.
+ */
+export function loadVodPage(ref: NodeRef, cursor: string | null = null): Promise<VodPageResult> {
+  const key = `${refKey(ref)}\u0000${cursor ?? ''}`;
+  if (!cursor) {
+    const hit = pages.get(key);
+    if (hit && Date.now() - hit.at < PAGE_TTL_MS) return Promise.resolve(hit.page);
+  }
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = fetchPage(ref, cursor)
+    .then((page) => {
+      if (!cursor) pages.set(key, { at: Date.now(), page });
+      return page;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+/** The cached first page, if it is still fresh (lets the panel paint without a spinner). */
+export function cachedVodPage(ref: NodeRef): VodPageResult | null {
+  const hit = pages.get(`${refKey(ref)}\u0000`);
+  return hit && Date.now() - hit.at < PAGE_TTL_MS ? hit.page : null;
+}
+
+// ------------------------------------------------------------- playback
+
+export async function resolveVodPlayback(item: VodVideo): Promise<PlaybackTarget> {
+  const { url, drm } = await resolveManifest('vod', item.provider, item.id);
+  if (!url) throw new Error('Kein Stream für dieses Video verfügbar');
+  return { url, drm };
+}
+
+// ------------------------------------------------------------- display
+
+export const episodeTag = (v: VodVideo): string | undefined =>
+  v.season !== undefined && v.episode !== undefined
+    ? `S${String(v.season).padStart(2, '0')}E${String(v.episode).padStart(2, '0')}`
+    : v.episode !== undefined
+      ? `Folge ${v.episode}`
+      : undefined;
+
+/** 1 Std 25 Min, like the programme labels. */
+export function durationLabel(seconds?: number): string | undefined {
+  if (!seconds || seconds <= 0) return undefined;
+  const m = Math.round(seconds / 60);
+  if (m < 60) return `${m} Min`;
+  return m % 60 === 0 ? `${m / 60} Std` : `${Math.floor(m / 60)} Std ${m % 60} Min`;
+}
