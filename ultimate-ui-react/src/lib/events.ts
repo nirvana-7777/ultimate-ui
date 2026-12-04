@@ -7,6 +7,8 @@
  * Venue, ...), so they show up as soon as the backend emits them.
  */
 
+import { isPaidRaw } from './pricing';
+
 export type EventState = 'live' | 'upcoming' | 'ended' | 'cancelled';
 
 export interface EventItem {
@@ -32,6 +34,8 @@ export interface EventItem {
   durationMinutes?: number;
   /** Status as the backend computed it (SCHEDULED | LIVE | ENDED | CANCELLED). */
   status: string;
+  /** Costs extra (rental, purchase, pay-per-view ...). */
+  paid?: boolean;
 }
 
 export const EVENT_STATE_LABEL: Record<EventState, string> = {
@@ -82,6 +86,7 @@ export function normalizeEvent(raw: any, provider: string): EventItem {
     end: date(pick(raw, 'EndTime', 'end_time')),
     durationMinutes: num(pick(raw, 'DurationMinutes', 'duration_minutes')),
     status: String(pick(raw, 'Status', 'status') ?? 'SCHEDULED').toUpperCase(),
+    paid: isPaidRaw(raw),
   };
 }
 

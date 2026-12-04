@@ -5,10 +5,11 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add vod">
-      <change beforePath="$PROJECT_DIR$/src/static/dist/assets/index.css" beforeDir="false" afterPath="$PROJECT_DIR$/src/static/dist/assets/index.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/static/dist/assets/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/src/static/dist/assets/index.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/VodPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/VodPanel.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/events.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/events.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/EventsPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/EventsPanel.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/vod.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/vod.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -83,30 +84,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00201" summary="add character names">
-      <option name="closed" value="true" />
-      <created>1795331607894</created>
-      <option name="number" value="00201" />
-      <option name="presentableId" value="LOCAL-00201" />
-      <option name="project" value="LOCAL" />
-      <updated>1795331607894</updated>
-    </task>
-    <task id="LOCAL-00202" summary="add character names">
-      <option name="closed" value="true" />
-      <created>1795331745130</created>
-      <option name="number" value="00202" />
-      <option name="presentableId" value="LOCAL-00202" />
-      <option name="project" value="LOCAL" />
-      <updated>1795331745131</updated>
-    </task>
-    <task id="LOCAL-00203" summary="add character names">
-      <option name="closed" value="true" />
-      <created>1795337653931</created>
-      <option name="number" value="00203" />
-      <option name="presentableId" value="LOCAL-00203" />
-      <option name="project" value="LOCAL" />
-      <updated>1795337653931</updated>
     </task>
     <task id="LOCAL-00204" summary="add flags">
       <option name="closed" value="true" />
@@ -476,7 +453,31 @@
       <option name="project" value="LOCAL" />
       <updated>1796375443988</updated>
     </task>
-    <option name="localTasksCounter" value="250" />
+    <task id="LOCAL-00250" summary="add vod">
+      <option name="closed" value="true" />
+      <created>1796376983363</created>
+      <option name="number" value="00250" />
+      <option name="presentableId" value="LOCAL-00250" />
+      <option name="project" value="LOCAL" />
+      <updated>1796376983363</updated>
+    </task>
+    <task id="LOCAL-00251" summary="add vod">
+      <option name="closed" value="true" />
+      <created>1796377090383</created>
+      <option name="number" value="00251" />
+      <option name="presentableId" value="LOCAL-00251" />
+      <option name="project" value="LOCAL" />
+      <updated>1796377090383</updated>
+    </task>
+    <task id="LOCAL-00252" summary="add vod">
+      <option name="closed" value="true" />
+      <created>1796377164898</created>
+      <option name="number" value="00252" />
+      <option name="presentableId" value="LOCAL-00252" />
+      <option name="project" value="LOCAL" />
+      <updated>1796377164898</updated>
+    </task>
+    <option name="localTasksCounter" value="253" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

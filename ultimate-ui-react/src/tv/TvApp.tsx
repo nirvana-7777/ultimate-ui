@@ -25,6 +25,7 @@ import { TransportBar, type TransportKind } from './components/TransportBar';
 import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
 import { VodPanel, type VodNav } from './components/VodPanel';
+import { setVodShowPaid } from './vod';
 import { episodeTag, durationLabel, type VodVideo } from './vod';
 import type { RecordingItem } from '@/lib/recordings';
 import type { NativeTracks } from '@/lib/nativePlayer';
@@ -97,6 +98,12 @@ export default function TvApp() {
   useEffect(() => {
     void backend.setSubtitles(prefs.subtitles).catch(() => undefined);
   }, [backend, prefs.subtitles]);
+
+  // Paid content: hidden by default. The VOD pages are cached with the old choice, so they and the position in the tree are dropped.
+  useEffect(() => {
+    setVodShowPaid(prefs.showPaid);
+    vodStore.current = null;
+  }, [prefs.showPaid]);
 
   // Preferred audio language and quality: the native player starts every stream with them.
   useEffect(() => {
@@ -574,6 +581,7 @@ export default function TvApp() {
 
   const settingsItems: SettingsItem[] = [
     { label: 'Untertitel', value: prefs.subtitles ? 'An' : 'Aus', action: () => prefs.setSubtitles(!prefs.subtitles) },
+    { label: 'Kostenpflichtige Inhalte', value: prefs.showPaid ? 'An' : 'Aus', action: () => prefs.setShowPaid(!prefs.showPaid) },
     {
       label: 'Bevorzugte Sprache',
       value: AUDIO_LANGUAGES.find((l) => l.code === prefs.audioLang)?.label ?? prefs.audioLang,
@@ -740,6 +748,7 @@ export default function TvApp() {
 
       {layer === 'events' && (
         <EventsPanel
+          showPaid={prefs.showPaid}
           providers={catalog.providers}
           onPlay={playEventItem}
           onMainMenu={() => setLayer('main')}

@@ -21,6 +21,8 @@ interface Row {
 
 interface Props {
   providers: TvProvider[];
+  /** Events marked as paid (pay-per-view ...) are only listed when this is on. */
+  showPaid: boolean;
   onPlay(item: EventItem): void;
   onMainMenu(): void;
   onClose(): void;
@@ -34,7 +36,7 @@ interface Props {
  * It opens on the groups. Right/OK goes into the list, OK on a live event plays it,
  * Left goes back to the groups and from there to the main menu.
  */
-export function EventsPanel({ providers, onPlay, onMainMenu, onClose }: Props) {
+export function EventsPanel({ providers, showPaid, onPlay, onMainMenu, onClose }: Props) {
   const events = useEvents(null, providers, true);
   // Status is derived from start/end, so it moves on while the panel is open.
   const now = useClock(30_000);
@@ -44,10 +46,11 @@ export function EventsPanel({ providers, onPlay, onMainMenu, onClose }: Props) {
 
   const rows = useMemo<Row[]>(
     () =>
-      [...events.items]
+      events.items
+        .filter((item) => showPaid || !item.paid)
         .sort((a, b) => compareEvents(a, b, now))
         .map((item) => ({ item, state: eventState(item, now) })),
-    [events.items, now]
+    [events.items, now, showPaid]
   );
 
   const groups = useMemo(() => {

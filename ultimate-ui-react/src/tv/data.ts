@@ -146,6 +146,7 @@ const FAV_KEY = 'ultimate.tv.favorites';
 const RECENT_KEY = 'ultimate.tv.recent';
 const LAST_KEY = 'ultimate.tv.last';
 const SUBTITLES_KEY = 'ultimate.tv.subtitles';
+const SHOW_PAID_KEY = 'ultimate.tv.showPaid';
 const AUDIO_LANG_KEY = 'ultimate.tv.audioLang';
 const AUDIO_QUALITY_KEY = 'ultimate.tv.audioQuality';
 const RECENT_MAX = 20;
@@ -191,6 +192,20 @@ export function useTvPrefs() {
   const setSubtitles = useCallback((on: boolean) => {
     setSubtitlesState(on);
     writeValue(SUBTITLES_KEY, on ? '1' : '0');
+  }, []);
+
+  /** Content that costs extra (rental, purchase, pay-per-view) is hidden until the viewer switches it on (Settings). */
+  const [showPaid, setShowPaidState] = useState(() => {
+    try {
+      return localStorage.getItem(SHOW_PAID_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const setShowPaid = useCallback((on: boolean) => {
+    setShowPaidState(on);
+    writeValue(SHOW_PAID_KEY, on ? '1' : '0');
   }, []);
 
   /** Preferred audio language ('' = automatic) and quality: the player starts every stream with them. */
@@ -249,6 +264,8 @@ export function useTvPrefs() {
     lastUid,
     subtitles,
     setSubtitles,
+    showPaid,
+    setShowPaid,
     audioLang,
     setAudioLang,
     audioQuality,

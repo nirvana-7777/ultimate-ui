@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { isPaidRaw } from '@/lib/pricing';
 import { resolveManifest } from '@/services/manifestService';
 import type { PlaybackTarget } from '@/services/recordingsService';
 
@@ -48,7 +49,7 @@ export interface VodVideo {
   season?: number;
   episode?: number;
   seriesTitle?: string;
-  /** Needs a rental or purchase. */
+  /** Costs extra (rental, purchase, pay-per-view). */
   paid: boolean;
   free: boolean;
 }
@@ -139,7 +140,7 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
     season: num(raw.season_number),
     episode: num(raw.episode_number),
     seriesTitle: str(raw.series_title),
-    paid: raw.RequiresPayment === true,
+    paid: isPaidRaw(raw),
     free: raw.IsFree === true,
   };
 }
@@ -161,29 +162,58 @@ function nodePath(provider: string, contentId: string): string {
 const pages = new Map<string, { at: number; page: VodPageResult }>();
 const inflight = new Map<string, Promise<VodPageResult>>();
 
-async function fetchPage(ref: NodeRef, cursor: string | null): Promise<VodPageResult> {
+/** Paid items are hidden unless the viewer switched them on (Settings). Default: hidden. */
+let showPaid = false;
+
+/** Changing it drops the cached pages, they were filtered with the old value. */
+export function setVodShowPaid(on: boolean): void {
+  if (on === showPaid) return;
+  showPaid = on;
+  pages.clear();
+}
+
+/** A page that is hidden completely makes the panel stall (nothing to select, so nothing triggers the next page). */
+const MAX_SKIPPED_PAGES = 6;
+
+async function requestPage(ref: NodeRef, cursor: string | null): Promise<any> {
   const ctl = new AbortController();
   const timer = window.setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
   try {
     const q = cursor ? `?cursor=${seg(cursor)}` : '';
-    const data = await api.get<any>(`${nodePath(ref.provider, ref.contentId)}${q}`, { signal: ctl.signal });
-    const raw: any[] = Array.isArray(data?.entries) ? data.entries : [];
-    const seen = new Set<string>();
-    const entries: VodNode[] = [];
-    for (const r of raw) {
-      const n = normalizeNode(r, ref.provider);
-      if (n && !seen.has(n.key)) {
-        seen.add(n.key);
-        entries.push(n);
-      }
-    }
-    return { entries, nextCursor: str(data?.next_cursor) ?? null, total: num(data?.total) ?? null };
+    return await api.get<any>(`${nodePath(ref.provider, ref.contentId)}${q}`, { signal: ctl.signal });
   } catch (e) {
     if (ctl.signal.aborted) throw new Error('Zeitüberschreitung beim Laden');
     throw e;
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+async function fetchPage(ref: NodeRef, cursor: string | null): Promise<VodPageResult> {
+  const seen = new Set<string>();
+  const entries: VodNode[] = [];
+  let next = cursor;
+  let nextCursor: string | null = null;
+  let total: number | null = null;
+
+  for (let hop = 0; hop <= MAX_SKIPPED_PAGES; hop++) {
+    const data = await requestPage(ref, next);
+    const raw: any[] = Array.isArray(data?.entries) ? data.entries : [];
+    for (const r of raw) {
+      const n = normalizeNode(r, ref.provider);
+      if (!n || seen.has(n.key)) continue;
+      seen.add(n.key);
+      if (!showPaid && n.kind === 'item' && n.paid) continue;
+      entries.push(n);
+    }
+    nextCursor = str(data?.next_cursor) ?? null;
+    total = num(data?.total) ?? total;
+    // Something to show, or nothing more to load: done. Otherwise the whole page was paid content.
+    if (entries.length > 0 || !nextCursor) break;
+    next = nextCursor;
+  }
+  // The backend total still counts the hidden items, so it is not shown while they are filtered.
+  return { entries, nextCursor, total: showPaid ? total : null };
 }
 
 /**
