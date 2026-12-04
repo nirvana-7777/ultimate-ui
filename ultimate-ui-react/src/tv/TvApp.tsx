@@ -524,10 +524,8 @@ export default function TvApp() {
           if (nonLive) togglePause();
           return nonLive;
         case 'stop':
-          if (nonLive) {
-            transport.flashButton('stop');
-            backToLive();
-          }
+          // No stop button in the bar any more; the remote's Stop key still returns to live.
+          if (nonLive) backToLive();
           return nonLive;
         case 'info':
           // Info once: banner. Info again while it shows: decoder / playback details.

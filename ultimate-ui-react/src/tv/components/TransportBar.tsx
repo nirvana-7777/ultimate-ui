@@ -30,11 +30,6 @@ const Icon = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
-const StopIcon = () => (
-  <Icon>
-    <rect x="6" y="6" width="12" height="12" rx="1.5" />
-  </Icon>
-);
 const PlayIcon = () => (
   <Icon>
     <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
@@ -61,8 +56,8 @@ const ForwardIcon = () => (
 
 /**
  * Bottom bar for everything that is not live: catchup, recordings and events. What is playing,
- * where we are in it, and the four controls. The remote drives it directly (Left / Right seek,
- * OK pauses, Stop and Back return to live), the buttons light up to show what was pressed.
+ * where we are in it, and the three controls. The remote drives it directly (Left / Right seek,
+ * OK pauses, Back (or the remote's Stop key) returns to live), the buttons light up to show what was pressed.
  */
 export function TransportBar({ visible, kind, title, meta, channel, status, positionMs, flash, scrubbing }: Props) {
   const duration = status && status.durationMs > 0 ? status.durationMs : 0;
@@ -118,7 +113,6 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
       <div className="tv-transport__controls">
         {button('rewind', 'Zurückspulen', <RewindIcon />, { dim: !canSeek })}
         {button('toggle', playing ? 'Pause' : 'Wiedergabe', playing ? <PauseIcon /> : <PlayIcon />, { primary: true })}
-        {button('stop', 'Stopp', <StopIcon />)}
         {button('forward', 'Vorspulen', <ForwardIcon />, { dim: !canSeek })}
       </div>
     </div>

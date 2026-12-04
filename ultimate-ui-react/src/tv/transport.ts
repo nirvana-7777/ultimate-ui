@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlayerStatus } from '@/lib/nativePlayer';
 import type { TvBackend } from './backend';
 
-export type TransportAction = 'rewind' | 'forward' | 'toggle' | 'stop';
+export type TransportAction = 'rewind' | 'forward' | 'toggle';
 
 /** Seek step by how fast the key is pressed: single presses are fine, held-down presses cover a film. */
 const stepFor = (streak: number) => (streak >= 16 ? 120_000 : streak >= 8 ? 60_000 : streak >= 3 ? 30_000 : 10_000);

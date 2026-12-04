@@ -11,6 +11,7 @@ import {
   loadVodPage,
   refKey,
   type NodeRef,
+  type VodCategoryNode,
   type VodNode,
   type VodPageResult,
   type VodVideo,
@@ -466,7 +467,8 @@ function LevelList({ level, wide, active, showSel = true }: ListProps) {
     <div className="tv-vod__scroll" ref={box}>
       {level.entries.map((node, i) => {
         const selected = showSel && i === level.sel;
-        return wide && node.kind === 'item' ? (
+        // In a list with videos, categories get the same large card (picture included) so the sizes match.
+        return wide && (node.kind === 'item' || node.kind === 'category') ? (
           <VodCard key={node.key} index={i} item={node} selected={selected} near={Math.abs(i - level.sel) <= IMAGE_WINDOW} />
         ) : (
           <VodRow key={node.key} index={i} node={node} selected={selected} near={Math.abs(i - level.sel) <= IMAGE_WINDOW} />
@@ -520,34 +522,43 @@ function VodRow({ node, index, selected, near }: { node: VodNode; index: number;
   );
 }
 
-/** Large card: picture on the left, title, facts and description on the right. */
-function VodCard({ item, index, selected, near }: { item: VodVideo; index: number; selected: boolean; near: boolean }) {
-  const tag = episodeTag(item);
-  const duration = durationLabel(item.durationSeconds);
-  const genres = item.genres.slice(0, 3).join(' · ');
+/** Large card: picture on the left, title, facts and description on the right. Videos and categories share it. */
+function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategoryNode; index: number; selected: boolean; near: boolean }) {
+  const video = item.kind === 'item' ? item : null;
+  const tag = video ? episodeTag(video) : undefined;
+  const duration = video ? durationLabel(video.durationSeconds) : undefined;
+  const genres = video ? video.genres.slice(0, 3).join(' · ') : '';
   // The selected card also tells who made it, in the description that scrolls by itself.
-  const credits = [item.director ? `Regie: ${item.director}` : '', item.cast.length ? `Besetzung: ${item.cast.slice(0, 8).join(', ')}` : '']
-    .filter(Boolean)
-    .join('\n');
+  const credits = video
+    ? [video.director ? `Regie: ${video.director}` : '', video.cast.length ? `Besetzung: ${video.cast.slice(0, 8).join(', ')}` : '']
+        .filter(Boolean)
+        .join('\n')
+    : '';
   const text = item.description ?? '';
   const full = selected && credits ? (text ? `${text}\n\n${credits}` : credits) : text;
 
   return (
-    <div className={`tv-vod-card ${selected ? 'is-selected' : ''} ${item.seriesTitle ? 'has-eyebrow' : ''}`} data-idx={index}>
+    <div className={`tv-vod-card ${selected ? 'is-selected' : ''} ${video?.seriesTitle ? 'has-eyebrow' : ''}`} data-idx={index}>
       <div className="tv-vod-card__pic">
-        <Poster url={item.logo} title={item.name} near={near} />
+        <Poster url={item.logo} title={item.name} near={near} folder={!video} />
         {tag && <span className="tv-vod-card__chip tv-vod-card__chip--tag">{tag}</span>}
         {duration && <span className="tv-vod-card__chip tv-vod-card__chip--time">{duration}</span>}
+        {!video && (
+          <span className="tv-vod-card__chip tv-vod-card__chip--folder" aria-hidden="true">
+            <FolderIcon />
+          </span>
+        )}
       </div>
       <div className="tv-vod-card__body">
-        {item.seriesTitle && <div className="tv-vod-card__eyebrow">{item.seriesTitle}</div>}
+        {video?.seriesTitle && <div className="tv-vod-card__eyebrow">{video.seriesTitle}</div>}
         <div className="tv-vod-card__title">{item.name}</div>
         <div className="tv-vod-card__meta">
-          {item.year && <span>{item.year}</span>}
-          {item.rating && <span className="tv-tag">{item.rating}</span>}
+          {video?.year && <span>{video.year}</span>}
+          {video?.rating && <span className="tv-tag">{video.rating}</span>}
           {genres && <span className="tv-vod-card__genres">{genres}</span>}
-          {item.free && <span className="tv-tag">Gratis</span>}
-          {item.paid && <span className="tv-tag">Kostenpflichtig</span>}
+          {video?.free && <span className="tv-tag">Gratis</span>}
+          {video?.paid && <span className="tv-tag">Kostenpflichtig</span>}
+          {item.kind === 'category' && item.childCount ? <span>{item.childCount} Einträge</span> : null}
         </div>
         {full &&
           (selected ? (
@@ -564,14 +575,12 @@ function VodCard({ item, index, selected, near }: { item: VodVideo; index: numbe
  * The picture. Landscape pictures fill the frame; portrait posters are shown whole over a blurred copy
  * of themselves instead of being cropped to a strip.
  */
-function Poster({ url, title, near }: { url?: string; title: string; near: boolean }) {
+function Poster({ url, title, near, folder = false }: { url?: string; title: string; near: boolean; folder?: boolean }) {
   const [portrait, setPortrait] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!url || failed || !near) {
     return (
-      <div className="tv-vod-card__ph">
-        <span>{title.trim().charAt(0).toUpperCase()}</span>
-      </div>
+      <div className="tv-vod-card__ph">{folder ? <FolderIcon /> : <span>{title.trim().charAt(0).toUpperCase()}</span>}</div>
     );
   }
   return (

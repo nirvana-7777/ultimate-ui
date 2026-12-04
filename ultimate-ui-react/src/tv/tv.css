@@ -1781,6 +1781,27 @@ html.tv-mode body {
   bottom: 0.6rem;
 }
 
+.tv-vod-card__chip--folder {
+  left: 0.6rem;
+  bottom: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.2rem;
+  padding: 0;
+}
+
+.tv-vod-card__chip--folder .tv-vod-row__glyph {
+  width: 1.5rem;
+  height: 1.5rem;
+  opacity: 1;
+}
+
+.tv-vod-card__ph .tv-vod-row__glyph {
+  width: 6rem;
+  height: 6rem;
+}
+
 .tv-vod-card__chip--tag {
   left: 0.6rem;
   top: 0.6rem;
