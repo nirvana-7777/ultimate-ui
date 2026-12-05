@@ -1,5 +1,11 @@
 import type { CreditRole, PersonCredit, Program } from './types';
 
+/**
+ * Anything that carries credits: a programme (EPG) or a VOD item. Both end up in the same
+ * person lane, so the VOD detail views look like the EPG details.
+ */
+export type CreditsSource = Partial<Pick<Program, 'credits' | CreditRole>>;
+
 /** Display order and German label per credit role. */
 const ROLES: { key: CreditRole; label: string; personLabel: string }[] = [
   { key: 'directors', label: 'Regie', personLabel: 'Regie' },
@@ -36,7 +42,7 @@ function imageUrl(v: unknown): string {
   return /^https?:\/\//i.test(s) ? s : '';
 }
 
-function peopleOf(program: Program, role: CreditRole): PersonCredit[] {
+function peopleOf(program: CreditsSource, role: CreditRole): PersonCredit[] {
   const list = program.credits?.[role];
   return Array.isArray(list) ? list.filter((p) => p && clean(p.name)) : [];
 }
@@ -57,7 +63,7 @@ function parseNames(value: unknown): { name: string; character?: string }[] {
 }
 
 /** True when at least one person has a portrait. */
-function hasPortrait(program: Program): boolean {
+export function hasPortrait(program: CreditsSource): boolean {
   return ROLES.some(({ key }) => peopleOf(program, key).some((p) => imageUrl(p.image)));
 }
 
@@ -66,7 +72,7 @@ function hasPortrait(program: Program): boolean {
  * least one portrait exists; then everybody (every role) is in it, people without a
  * portrait with initials. Without any portrait the plain text list is used instead.
  */
-export function lanePeople(program: Program): LanePerson[] {
+export function lanePeople(program: CreditsSource): LanePerson[] {
   if (!hasPortrait(program)) return [];
   const seen = new Set<string>();
   const out: LanePerson[] = [];
@@ -99,7 +105,7 @@ export function lanePeople(program: Program): LanePerson[] {
 }
 
 /** Text credits ("Regie: A, B") - only used when there is no portrait at all. */
-export function textCredits(program: Program): CreditLine[] {
+export function textCredits(program: CreditsSource): CreditLine[] {
   if (hasPortrait(program)) return [];
   const lines: CreditLine[] = [];
   for (const { key, label } of ROLES) {

@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { isPaidRaw } from '@/lib/pricing';
+import { parseVodMeta, type VodMeta } from '@/lib/vodMeta';
 import { resolveManifest } from '@/services/manifestService';
 import type { PlaybackTarget } from '@/services/recordingsService';
 
@@ -52,6 +53,8 @@ export interface VodVideo {
   /** Costs extra (rental, purchase, pay-per-view). */
   paid: boolean;
   free: boolean;
+  /** All further attributes of the backend (people with portraits, languages, availability ...). */
+  meta: VodMeta;
 }
 
 export type VodNode = VodProviderNode | VodCategoryNode | VodVideo;
@@ -142,6 +145,7 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
     seriesTitle: str(raw.series_title),
     paid: isPaidRaw(raw),
     free: raw.IsFree === true,
+    meta: parseVodMeta(raw),
   };
 }
 

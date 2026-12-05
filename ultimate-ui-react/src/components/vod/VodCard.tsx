@@ -2,13 +2,14 @@ import { memo, useState } from 'react';
 import { accessInfo, formatDuration } from '@/lib/vod';
 import type { VodItem } from '@/lib/vod';
 
-export const AccessBadge = ({ access, price }: { access?: string; price?: string }) => {
+export const AccessBadge = ({ access, price, tier }: { access?: string; price?: string; tier?: string }) => {
   const info = accessInfo(access);
   if (!info) return null;
   return (
     <span className={`vod-badge vod-badge-${info.tone}`}>
       {info.label}
       {price && info.tone === 'paid' ? ` · ${price}` : ''}
+      {tier && info.tone === 'sub' ? ` · ${tier}` : ''}
     </span>
   );
 };

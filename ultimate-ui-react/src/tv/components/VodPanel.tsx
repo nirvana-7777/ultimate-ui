@@ -16,6 +16,7 @@ import {
   type VodPageResult,
   type VodVideo,
 } from '../vod';
+import { availability, communityLabel, creditText, tierLabel, vodTechLabels } from '@/lib/vodMeta';
 import { AutoScrollText } from './AutoScrollText';
 import { TvImage, imageSrc } from './TvImage';
 
@@ -528,12 +529,12 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
   const tag = video ? episodeTag(video) : undefined;
   const duration = video ? durationLabel(video.durationSeconds) : undefined;
   const genres = video ? video.genres.slice(0, 3).join(' · ') : '';
+  const meta = video?.meta;
+  // Second line, like the programme tags of the EPG: origin, picture/sound, how long it stays.
+  const facts = meta ? [...meta.countries.slice(0, 2), ...vodTechLabels(meta), tierLabel(meta)].filter(Boolean).join(' · ') : '';
+  const avail = meta ? availability(meta) : null;
   // The selected card also tells who made it, in the description that scrolls by itself.
-  const credits = video
-    ? [video.director ? `Regie: ${video.director}` : '', video.cast.length ? `Besetzung: ${video.cast.slice(0, 8).join(', ')}` : '']
-        .filter(Boolean)
-        .join('\n')
-    : '';
+  const credits = meta ? creditText(meta) : '';
   const text = item.description ?? '';
   const full = selected && credits ? (text ? `${text}\n\n${credits}` : credits) : text;
 
@@ -552,14 +553,23 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
       <div className="tv-vod-card__body">
         {video?.seriesTitle && <div className="tv-vod-card__eyebrow">{video.seriesTitle}</div>}
         <div className="tv-vod-card__title">{item.name}</div>
+        {meta?.originalTitle && <div className="tv-vod-card__orig">{meta.originalTitle}</div>}
         <div className="tv-vod-card__meta">
           {video?.year && <span>{video.year}</span>}
           {video?.rating && <span className="tv-tag">{video.rating}</span>}
+          {meta?.kids && <span className="tv-tag">Kinder</span>}
+          {meta && communityLabel(meta) && <span>{communityLabel(meta)}</span>}
           {genres && <span className="tv-vod-card__genres">{genres}</span>}
           {video?.free && <span className="tv-tag">Gratis</span>}
           {video?.paid && <span className="tv-tag">Kostenpflichtig</span>}
           {item.kind === 'category' && item.childCount ? <span>{item.childCount} Einträge</span> : null}
         </div>
+        {(facts || avail) && (
+          <div className="tv-vod-card__facts">
+            {facts && <span className="tv-vod-card__facts-text">{facts}</span>}
+            {avail && <span className={avail.soon ? 'is-soon' : ''}>{avail.text}</span>}
+          </div>
+        )}
         {full &&
           (selected ? (
             <AutoScrollText key={item.key} text={full} className="tv-vod-card__desc is-scroll" />

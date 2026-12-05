@@ -1,3 +1,16 @@
+# Unreleased - VOD details from the backend (web + Android TV)
+
+- New shared `lib/vodMeta.ts` (the VOD counterpart of `programMeta.ts`): folds the new backend attributes
+  (`original_title`, `long_description`, `*_details` people with portraits, `countries`, `community_rating`,
+  `is_kids_content`, `available_from/until`, `video_qualities`, `audio_formats`, `media_tracks`, `copyright`,
+  `Pricing.required_tiers`) into one tolerant shape. Empty fields are not shown.
+- Same building blocks as the channel EPG: person lane (`lib/people.ts` now takes any credits source, programmes and
+  VOD alike), tech labels (HD, Dolby Digital, Ton: DE/EN, UT), FSK badge, long description.
+- Web: the movie modal loads the backend details after opening (`/api/vod-tree/<provider>/<id>`, no new route) and adds
+  original title, person lane, tags, community score, subscription tier, availability and copyright.
+- Android TV: the VOD card shows original title, kids/community tags, a facts line (country, quality, sound, tier)
+  and the availability window; credits come from the structured people.
+
 # Unreleased - Android app: ExoPlayer, server setup, Android TV
 
 ## Android TV (Live TV)

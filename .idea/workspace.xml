@@ -4,13 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add vod">
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/events.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/events.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/EventsPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/EventsPanel.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/data.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/vod.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/vod.ts" afterDir="false" />
-    </list>
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="vod no stop" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -84,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00204" summary="add flags">
-      <option name="closed" value="true" />
-      <created>1795353833392</created>
-      <option name="number" value="00204" />
-      <option name="presentableId" value="LOCAL-00204" />
-      <option name="project" value="LOCAL" />
-      <updated>1795353833392</updated>
-    </task>
-    <task id="LOCAL-00205" summary="add flags">
-      <option name="closed" value="true" />
-      <created>1795354090271</created>
-      <option name="number" value="00205" />
-      <option name="presentableId" value="LOCAL-00205" />
-      <option name="project" value="LOCAL" />
-      <updated>1795354090271</updated>
     </task>
     <task id="LOCAL-00206" summary="add flags">
       <option name="closed" value="true" />
@@ -477,15 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796377164898</updated>
     </task>
-    <option name="localTasksCounter" value="253" />
+    <task id="LOCAL-00253" summary="filter extra paid">
+      <option name="closed" value="true" />
+      <created>1796390740391</created>
+      <option name="number" value="00253" />
+      <option name="presentableId" value="LOCAL-00253" />
+      <option name="project" value="LOCAL" />
+      <updated>1796390740391</updated>
+    </task>
+    <task id="LOCAL-00254" summary="vod no stop">
+      <option name="closed" value="true" />
+      <created>1796405575304</created>
+      <option name="number" value="00254" />
+      <option name="presentableId" value="LOCAL-00254" />
+      <option name="project" value="LOCAL" />
+      <updated>1796405575304</updated>
+    </task>
+    <option name="localTasksCounter" value="255" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add person lane" />
-    <MESSAGE value="hero details" />
     <MESSAGE value="hero details scaling" />
     <MESSAGE value="use swipe navigation" />
     <MESSAGE value="add android" />
@@ -509,6 +501,8 @@
     <MESSAGE value="add events" />
     <MESSAGE value="playback controls" />
     <MESSAGE value="add vod" />
-    <option name="LAST_COMMIT_MESSAGE" value="add vod" />
+    <MESSAGE value="filter extra paid" />
+    <MESSAGE value="vod no stop" />
+    <option name="LAST_COMMIT_MESSAGE" value="vod no stop" />
   </component>
 </project>

@@ -4,6 +4,10 @@ import { FskBadge } from '@/components/ui/FskBadge';
 import { vodService } from '@/services/vodService';
 import { formatDuration, playableUrl } from '@/lib/vod';
 import type { VodEpisode, VodItem } from '@/lib/vod';
+import { PersonLane } from '@/components/epg/PersonLane';
+import { lanePeople, textCredits } from '@/lib/people';
+import { availability, communityLabel, tierLabel, vodCredits, vodTechLabels } from '@/lib/vodMeta';
+import type { VodMeta } from '@/lib/vodMeta';
 import { AccessBadge } from './VodCard';
 
 interface Props {
@@ -51,6 +55,20 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
   const [epLoading, setEpLoading] = useState(false);
   const [epError, setEpError] = useState<string | null>(null);
   const [season, setSeason] = useState<number | null>(null);
+  // Backend details (people, languages, availability ...) arrive after the modal is open.
+  const [meta, setMeta] = useState<VodMeta | null>(null);
+  const backendProvider = item?.providers[0] ?? provider;
+
+  useEffect(() => {
+    setMeta(null);
+    if (!item || item.kind !== 'movie' || !backendProvider || !item.id) return;
+    const c = new AbortController();
+    vodService
+      .detail(backendProvider, item.id, c.signal)
+      .then((m) => !c.signal.aborted && setMeta(m))
+      .catch(() => undefined); // the crawler data is enough, details are a bonus
+    return () => c.abort();
+  }, [item, backendProvider]);
 
   useEffect(() => {
     setEpisodes([]);
@@ -81,24 +99,44 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
     [episodes, season]
   );
 
+  const people = useMemo(() => (meta ? lanePeople(vodCredits(meta)) : []), [meta]);
+  const avail = meta ? availability(meta) : null;
+  const tech = meta ? vodTechLabels(meta) : [];
+  const community = meta ? communityLabel(meta) : undefined;
+  const plot = meta?.description && meta.description.length > (item?.plot?.length ?? 0) ? meta.description : item?.plot;
+
+  // Same rows as the EPG details; with portraits the person lane replaces the Regie/Besetzung text.
+  const creditRows: [string, string | undefined][] =
+    meta && people.length === 0
+      ? textCredits(vodCredits(meta)).map((l) => [l.label, l.value] as [string, string])
+      : meta
+        ? []
+        : [
+            ['Regie', item?.director],
+            ['Besetzung', item?.cast.join(', ')],
+          ];
   const details: [string, string | undefined][] = item
     ? [
-        ['Genre', item.genres.join(', ')],
-        ['Regie', item.director],
-        ['Besetzung', item.cast.join(', ')],
+        ['Genre', (meta?.genres.length ? meta.genres : item.genres).join(', ')],
+        ['Land', meta?.countries.join(', ')],
+        ...creditRows,
         ['Sprache', item.language],
         ['Provider', item.providers.join(', ')],
         ['IMDb', item.imdbId],
         ['TMDb', item.tmdbId],
       ]
     : [];
+  const trailer = item?.trailerUrl ?? meta?.trailerUrl;
 
   return (
     <Modal open={!!item} onClose={onClose} maxWidth={900}>
       {item && (
         <>
           <div className="modal-header">
-            <h3>{item.title}</h3>
+            <h3>
+              {item.title}
+              {meta?.originalTitle && <span className="vod-original-title"> ({meta.originalTitle})</span>}
+            </h3>
             <button className="modal-close" onClick={onClose} aria-label="Schließen">
               ×
             </button>
@@ -117,14 +155,22 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                 )}
                 <div className="modal-program-info">
                   <div className="modal-program-meta">
-                    {item.year && <span className="vod-chip">{item.year}</span>}
-                    {formatDuration(item.durationSeconds) && (
-                      <span className="vod-chip">{formatDuration(item.durationSeconds)}</span>
+                    {(item.year ?? meta?.year) && <span className="vod-chip">{item.year ?? meta?.year}</span>}
+                    {formatDuration(item.durationSeconds ?? meta?.durationSeconds) && (
+                      <span className="vod-chip">{formatDuration(item.durationSeconds ?? meta?.durationSeconds)}</span>
                     )}
-                    <FskBadge rating={item.rating} />
-                    <AccessBadge access={item.access} price={item.price} />
+                    <FskBadge rating={item.rating ?? meta?.rating} />
+                    {meta?.kids && <span className="vod-chip">Kinder</span>}
+                    {community && <span className="vod-chip">{community}</span>}
+                    <AccessBadge access={item.access} price={item.price} tier={meta ? tierLabel(meta) : undefined} />
+                    {tech.map((t) => (
+                      <span key={t} className="vod-chip">
+                        {t}
+                      </span>
+                    ))}
                   </div>
-                  {item.plot && <p className="modal-program-description">{item.plot}</p>}
+                  {avail && <div className={`vod-availability ${avail.soon ? 'is-soon' : ''}`}>{avail.text}</div>}
+                  {plot && <p className="modal-program-description">{plot}</p>}
                   <div className="modal-program-details">
                     {details
                       .filter(([, v]) => !!v)
@@ -135,6 +181,7 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                         </div>
                       ))}
                   </div>
+                  {people.length > 0 && <PersonLane people={people} />}
                   {item.kind === 'movie' && (
                     <div className="modal-actions vod-actions">
                       <PlayButton
@@ -149,13 +196,14 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                           )
                         }
                       />
-                      {item.trailerUrl && (
-                        <a className="btn-reminder" href={item.trailerUrl} target="_blank" rel="noreferrer noopener">
+                      {trailer && (
+                        <a className="btn-reminder" href={trailer} target="_blank" rel="noreferrer noopener">
                           Trailer ↗
                         </a>
                       )}
                     </div>
                   )}
+                  {meta?.copyright && <div className="vod-copyright">© {meta.copyright}</div>}
                 </div>
               </div>
 

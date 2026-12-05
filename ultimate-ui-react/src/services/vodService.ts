@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { normalizeStatus, pageOf } from '@/lib/vod';
+import { parseVodMeta, type VodMeta } from '@/lib/vodMeta';
 import type { VodEpisode, VodItem, VodPage, VodStatus } from '@/lib/vod';
 
 export interface MovieQuery {
@@ -19,7 +20,28 @@ function qs(params: Record<string, string | number | boolean | null | undefined>
   return s ? `?${s}` : '';
 }
 
+const detailCache = new Map<string, { at: number; meta: VodMeta | null }>();
+const DETAIL_TTL_MS = 10 * 60_000;
+
 export const vodService = {
+  /**
+   * Everything the Ultimate Backend knows about one title (people with portraits, languages,
+   * availability ...). The crawler's lists only carry the basics. Same route the TV uses
+   * (/api/vod-tree/<provider>/<content_id> answers a single entry for a video); null when the
+   * backend does not know the id or answers with something that is not a video.
+   */
+  async detail(provider: string, id: string, signal?: AbortSignal): Promise<VodMeta | null> {
+    const key = `${provider}\u0000${id}`;
+    const hit = detailCache.get(key);
+    if (hit && Date.now() - hit.at < DETAIL_TTL_MS) return hit.meta;
+    const path = `/api/vod-tree/${encodeURIComponent(provider)}/${id.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+    const data = await api.get<any>(path, { signal });
+    const entry = Array.isArray(data?.entries) ? data.entries.find((e: any) => e && e.type !== 'vod_category') : null;
+    const meta = entry ? parseVodMeta(entry) : null;
+    detailCache.set(key, { at: Date.now(), meta });
+    return meta;
+  },
+
   async status(signal?: AbortSignal): Promise<VodStatus> {
     return normalizeStatus(await api.get<any>('/api/vod/status', { signal }));
   },
