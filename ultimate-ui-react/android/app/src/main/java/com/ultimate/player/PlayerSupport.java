@@ -85,7 +85,7 @@ final class PlayerSupport {
                                               long initializedTimestampMs, long initializationDurationMs) {
             decoder = decoderName;
             dropped = 0;
-            android.util.Log.i("UltimatePlayer", "video decoder " + decoderName + " hardware=" + isHardware());
+            android.util.Log.i("UltimateTV", "video decoder " + decoderName + " hardware=" + isHardware());
         }
 
         @Override

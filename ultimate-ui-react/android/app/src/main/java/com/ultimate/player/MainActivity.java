@@ -21,7 +21,7 @@ public class MainActivity extends BridgeActivity {
     private boolean tvRemote = false;
     private OnBackPressedCallback tvBack;
 
-    // ---- UltimateTV splash overlay (Android TV only) ----
+    // ---- UltimateTV splash overlay (all devices; portrait/landscape artwork via drawable-port) ----
     private static final long SPLASH_MIN_MS = 2000;
     private static final long SPLASH_MAX_MS = 10000;
     private static final long SPLASH_FADE_MS = 400;
@@ -44,7 +44,7 @@ public class MainActivity extends BridgeActivity {
         };
         getOnBackPressedDispatcher().addCallback(this, tvBack);
 
-        if (isTelevision()) showSplash();
+        showSplash();
     }
 
     private boolean isTelevision() {
