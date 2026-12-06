@@ -149,6 +149,46 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
   };
 }
 
+// ---------------------------------------------------------------- ordering
+
+/** "Staffel 2", "Season 2", "Saison 2" ... -> 2. Names without a number (Specials, Extras) -> undefined. */
+export function seasonNumber(name: string): number | undefined {
+  const m = name.match(/\b(?:staffel|season|saison|temporada|stagione|sezon|serie)\s*\.?\s*0*(\d{1,3})\b/i) ?? name.match(/^s\s*0*(\d{1,3})$/i);
+  return m ? Number(m[1]) : undefined;
+}
+
+/**
+ * The backend does not guarantee an order: "Staffel 2" may come before "Staffel 1". Season folders
+ * are sorted by their number and episodes by season/episode. Everything else keeps its place: the
+ * sorted entries only move between the slots the entries of their own kind already occupy.
+ */
+export function sortVodEntries(entries: VodNode[]): VodNode[] {
+  const out = entries.slice();
+
+  const reorder = (slots: number[], cmp: (a: VodNode, b: VodNode) => number) => {
+    if (slots.length < 2) return;
+    const sorted = slots.map((i) => out[i]).sort(cmp); // stable
+    slots.forEach((slot, k) => {
+      out[slot] = sorted[k];
+    });
+  };
+
+  const seasonSlots: number[] = [];
+  const episodeSlots: number[] = [];
+  out.forEach((n, i) => {
+    if (n.kind === 'category' && seasonNumber(n.name) !== undefined) seasonSlots.push(i);
+    else if (n.kind === 'item' && n.episode !== undefined) episodeSlots.push(i);
+  });
+
+  reorder(seasonSlots, (a, b) => seasonNumber((a as VodCategoryNode).name)! - seasonNumber((b as VodCategoryNode).name)!);
+  reorder(episodeSlots, (a, b) => {
+    const x = a as VodVideo;
+    const y = b as VodVideo;
+    return (x.season ?? 0) - (y.season ?? 0) || (x.episode ?? 0) - (y.episode ?? 0);
+  });
+  return out;
+}
+
 // ------------------------------------------------------------------ loading
 
 const PAGE_TTL_MS = 10 * 60_000;
@@ -217,7 +257,7 @@ async function fetchPage(ref: NodeRef, cursor: string | null): Promise<VodPageRe
     next = nextCursor;
   }
   // The backend total still counts the hidden items, so it is not shown while they are filtered.
-  return { entries, nextCursor, total: showPaid ? total : null };
+  return { entries: sortVodEntries(entries), nextCursor, total: showPaid ? total : null };
 }
 
 /**

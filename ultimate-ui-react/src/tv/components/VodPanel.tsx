@@ -10,6 +10,7 @@ import {
   episodeTag,
   loadVodPage,
   refKey,
+  sortVodEntries,
   type NodeRef,
   type VodCategoryNode,
   type VodNode,
@@ -235,9 +236,14 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
       .then((page) =>
         patch(at, ref, (l) => {
           const known = new Set(l.entries.map((e) => e.key));
+          // A later page can hold an earlier season: sort the whole list, the selection stays on its entry.
+          const entries = sortVodEntries([...l.entries, ...page.entries.filter((e) => !known.has(e.key))]);
+          const selKey = l.entries[l.sel]?.key;
+          const sel = selKey ? entries.findIndex((e) => e.key === selKey) : -1;
           return {
             ...l,
-            entries: [...l.entries, ...page.entries.filter((e) => !known.has(e.key))],
+            entries,
+            sel: sel >= 0 ? sel : l.sel,
             cursor: page.nextCursor,
             total: page.total ?? l.total,
             more: false,
