@@ -22,6 +22,8 @@ export const VodCard = memo(function VodCard({
   onOpen: (i: VodItem) => void;
 }) {
   const [broken, setBroken] = useState(false);
+  // Landscape pictures (16:9 stills) are shown whole over a blurred copy instead of being cropped to a strip.
+  const [landscape, setLandscape] = useState(false);
   const sub = [
     item.year,
     item.kind === 'movie' ? formatDuration(item.durationSeconds) : item.seasons ? `${item.seasons} Staffeln` : 'Serie',
@@ -33,13 +35,23 @@ export const VodCard = memo(function VodCard({
     <button className="vod-card" onClick={() => onOpen(item)} title={item.title}>
       <span className="vod-poster">
         {item.poster && !broken ? (
-          <img
-            src={item.poster}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={() => setBroken(true)}
-          />
+          <>
+            {landscape && (
+              <span
+                className="vod-poster-blur"
+                style={{ backgroundImage: `url("${item.poster.replace(/"/g, '%22')}")` }}
+              />
+            )}
+            <img
+              className={landscape ? 'is-landscape' : undefined}
+              src={item.poster}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onLoad={(e) => setLandscape(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.1)}
+              onError={() => setBroken(true)}
+            />
+          </>
         ) : (
           <span className="vod-poster-fallback" aria-hidden="true">
             {item.title.substring(0, 2).toUpperCase()}

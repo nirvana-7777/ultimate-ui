@@ -82,7 +82,13 @@ function levelOf(node: VodNode): Level {
 }
 
 /** A list with videos in it gets the large cards; one with only categories stays a plain list. */
-const isRich = (level: Level | undefined) => !!level && level.entries.some((e) => e.kind === 'item');
+/**
+ * A list gets the large cards when it holds a video, or a category that has a description
+ * (seasons, collections ...). Then every entry of the list gets the same card, so sizes match.
+ * Categories without a description (genre folders, providers without season texts) stay compact.
+ */
+const isRich = (level: Level | undefined) =>
+  !!level && level.entries.some((e) => e.kind === 'item' || (e.kind === 'category' && !!e.description));
 
 const wrap = (i: number, delta: number, n: number) => (n <= 0 ? 0 : (((i + delta) % n) + n) % n);
 
