@@ -46,6 +46,24 @@ export function isCatchupEligible(
   return ageHours <= (channel.catchup.hours || 0);
 }
 
+/**
+ * Restart = play the RUNNING programme from its start (catchup route with the
+ * scheduled end still in the future). Only while the start is inside the
+ * channel's catchup window.
+ */
+export function isRestartEligible(
+  program: Program,
+  channel: Channel,
+  now = new Date()
+): boolean {
+  if (!channel?.catchup?.enabled) return false;
+  const start = parseProgramTime(program.start_time);
+  const end = parseProgramTime(program.end_time);
+  if (!start || !end) return false;
+  if (start > now || end <= now) return false;
+  return (now.getTime() - start.getTime()) / 3600000 <= (channel.catchup.hours || 0);
+}
+
 export function catchupWindowAgeHours(
   program: Program,
   now = new Date()

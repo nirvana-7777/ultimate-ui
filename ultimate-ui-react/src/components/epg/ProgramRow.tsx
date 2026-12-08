@@ -3,6 +3,7 @@ import type { Channel, Program } from '@/lib/types';
 import { FskBadge } from '@/components/ui/FskBadge';
 import { CountryFlags } from '@/components/ui/CountryFlags';
 import { genreLabel } from '@/lib/programMeta';
+import { isRestartEligible } from '@/lib/catchup';
 import { lanePeople, textCredits } from '@/lib/people';
 import { sizedImageUrl } from '@/lib/imageUrl';
 import { PersonLane } from './PersonLane';
@@ -146,6 +147,8 @@ function ProgramDetail({
   publicUrlConfigured: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  // Running programme of a catchup channel: play it again from its start.
+  const restartEligible = live && isRestartEligible(program, channel);
   const image = program.image_url || program.icon_url;
   // Hero banner only with a usable image; otherwise the card looks exactly as before.
   const showHero = !!image && !imgFailed;
@@ -223,11 +226,16 @@ function ProgramDetail({
 
       <PersonLane people={people} />
 
-      {(live || catchupEligible || (!!onRecord && !past) || hasTimer) && (
+      {(live || catchupEligible || restartEligible || (!!onRecord && !past) || hasTimer) && (
         <div className="tl-actions">
           {live && (
             <button className="btn-play" onClick={() => onPlay(channel, program)}>
               ▶ Play
+            </button>
+          )}
+          {restartEligible && publicUrlConfigured && (
+            <button className="btn-play" onClick={() => onCatchup(channel, program)}>
+              ⏮ Restart
             </button>
           )}
           {catchupEligible && publicUrlConfigured && (

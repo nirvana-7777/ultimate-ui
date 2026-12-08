@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
 import type { EPGService } from '@/services/epgService';
 import type { Channel, Program } from '@/lib/types';
-import type { PlayerState } from '@/components/epg/FloatingPlayer';
+import type { PlayerState, TimeshiftSource } from '@/components/epg/FloatingPlayer';
 import { useToast } from '@/lib/toast';
-import { describeCatchupError } from '@/lib/catchup';
+import { describeCatchupError, isRestartEligible } from '@/lib/catchup';
 import { apiUrl, isNative } from '@/lib/platform';
 import { downloadNative } from '@/lib/nativePlayer';
 
@@ -31,6 +31,21 @@ export function usePlayback(service: EPGService) {
     [service, showToast]
   );
 
+  /**
+   * Timeshift handle for a live channel: only when the provider keeps a
+   * seekable window. The player asks for the stream lazily, so plain live
+   * playback never requests (or changes) anything.
+   */
+  const timeshiftFor = useCallback(
+    async (channel: Channel): Promise<TimeshiftSource | null> => {
+      const windowSeconds = await service.getTimeshiftSeconds(channel);
+      return windowSeconds > 0
+        ? { windowSeconds, resolve: () => service.resolveTimeshiftStream(channel) }
+        : null;
+    },
+    [service]
+  );
+
   const playChannel = useCallback(
     async (channel: Channel) => {
       const { url, error } = await service.resolveLiveStreamUrl(channel);
@@ -40,9 +55,10 @@ export function usePlayback(service: EPGService) {
       }
       const { drm, ok } = await loadDrm(channel);
       if (!ok) return;
-      setPlayer({ url, title: channel.display_name, subtitle: 'Live Stream', drm });
+      const timeshift = await timeshiftFor(channel);
+      setPlayer({ url, title: channel.display_name, subtitle: 'Live Stream', drm, timeshift });
     },
-    [service, showToast, loadDrm]
+    [service, showToast, loadDrm, timeshiftFor]
   );
 
   const playProgram = useCallback(
@@ -53,6 +69,8 @@ export function usePlayback(service: EPGService) {
         ? null
         : program.stream_url || program.stream;
       let error: string | undefined;
+      // Only the channel's own live stream can be timeshifted, not a static program URL.
+      const isLiveStream = !url;
       if (!url) ({ url, error } = await service.resolveLiveStreamUrl(channel));
       if (!url) {
         showToast(service.describeLiveError(error), 'warning');
@@ -60,16 +78,26 @@ export function usePlayback(service: EPGService) {
       }
       const { drm, ok } = await loadDrm(channel);
       if (!ok) return;
-      setPlayer({ url, title: program.title, subtitle: program.subtitle, drm });
+      const timeshift = isLiveStream ? await timeshiftFor(channel) : null;
+      setPlayer({ url, title: program.title, subtitle: program.subtitle, drm, timeshift });
     },
-    [service, showToast, loadDrm]
+    [service, showToast, loadDrm, timeshiftFor]
   );
 
   const playCatchup = useCallback(
     async (channel: Channel, program: Program) => {
-      const url = await service.buildCatchupStreamUrl(channel, program);
+      // The running programme is a restart (same route, scheduled end still ahead).
+      const restart = isRestartEligible(program, channel);
+      const url = restart
+        ? await service.buildRestartStreamUrl(channel, program)
+        : await service.buildCatchupStreamUrl(channel, program);
       if (!url) {
-        showToast('Catchup für diese Sendung nicht mehr verfügbar', 'warning');
+        showToast(
+          restart
+            ? 'Restart für diese Sendung nicht möglich'
+            : 'Catchup für diese Sendung nicht mehr verfügbar',
+          'warning'
+        );
         return;
       }
 
@@ -102,7 +130,7 @@ export function usePlayback(service: EPGService) {
         setPlayer({
           url: event?.url ?? url,
           title: program.title,
-          subtitle: `Catchup · ${program.start_time_local}`,
+          subtitle: `${restart ? 'Restart' : 'Catchup'} · ${program.start_time_local}`,
           drm: event?.drm ?? drm,
         });
       } catch {

@@ -201,6 +201,32 @@
 /* Minimized state: hide via CSS, never unmount the <video> —
    playback keeps running and shaka's element stays attached. */
 .player-content--hidden { display: none; }
+/* Timeshift bar under the video (live channels whose provider keeps a window) */
+.player-timeshift {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background-color: var(--surface-1);
+  border-top: 1px solid var(--border-color);
+}
+.player-timeshift button {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--duration-fast);
+}
+.player-timeshift button:hover:not(:disabled) { border-color: var(--accent-color); }
+.player-timeshift button:disabled { opacity: 0.45; cursor: default; }
+.player-timeshift .player-timeshift-live { flex: 1.6; }
+.player-timeshift .player-timeshift-live.is-live { color: var(--accent-color); }
 .player-info { padding: 14px 16px; }
 .player-info-title {
   font-size: var(--text-sm);

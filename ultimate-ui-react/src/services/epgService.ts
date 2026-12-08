@@ -10,7 +10,7 @@ import {
   isSameDay,
 } from '@/lib/time';
 import { programKey } from '@/lib/programKey';
-import { normalizeCatchup } from '@/lib/catchup';
+import { isRestartEligible, normalizeCatchup } from '@/lib/catchup';
 import { formatEpisode, normalizeProgramFields } from '@/lib/programMeta';
 import { mergeDuplicateSlots } from '@/lib/programMerge';
 import { DRM_HEADER, parseDrmHeader, type DrmInfo } from '@/lib/drm';
@@ -397,6 +397,39 @@ export class EPGService {
     }
   }
 
+  /**
+   * Seconds of live TV the provider keeps seekable (0 = no timeshift). Read
+   * from the manifest the live stream was resolved with.
+   */
+  async getTimeshiftSeconds(channel: Channel): Promise<number> {
+    const { manifest } = await this.loadManifest(channel);
+    const seconds = Number(manifest?.timeshift_seconds);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  }
+
+  /**
+   * The channel's live stream as the provider's DVR-window variant (pause /
+   * rewind). Same two-step lookup as live: unencrypted streams use the
+   * manifest's timeshift_manifest_url, encrypted ones the unproxied URL from
+   * /manifest/url?timeshift=true plus the license info of the first call.
+   * null = not available. Throws (German message) on an unusable DRM header.
+   */
+  async resolveTimeshiftStream(
+    channel: Channel
+  ): Promise<{ url: string; drm: DrmInfo | null } | null> {
+    const { manifest } = await this.loadManifest(channel);
+    const tsUrl: string | undefined = manifest?.timeshift_manifest_url;
+    const base = (this.config.ultimateBackendPublicUrl || '').replace(/\/+$/, '');
+    if (!tsUrl || !base || !channel?.provider) return null;
+    const drm = parseDrmHeader(manifest.__drm_header);
+    if (!drm) return { url: tsUrl, drm: null };
+    const endpoint = `${base}/api/providers/${encodeURIComponent(
+      channel.provider
+    )}/channels/${encodeURIComponent(String(channel.id))}/manifest`;
+    const direct = await fetchStreamUrl(endpoint, base, '?timeshift=true');
+    return direct ? { url: direct, drm } : null;
+  }
+
   /** Short German explanation for a resolveLiveStreamUrl() error code. */
   describeLiveError(error?: string): string {
     const base = this.config.ultimateBackendPublicUrl;
@@ -407,6 +440,27 @@ export class EPGService {
     if (error?.startsWith('http-'))
       return `Backend hat die Stream-Anfrage abgelehnt (HTTP ${error.slice(5)})`;
     return 'Kein Stream verfügbar';
+  }
+
+  /**
+   * Restart of the RUNNING programme: the catchup template with the scheduled
+   * end still in the future. The backend then leaves `end` off, so the origin
+   * answers with a manifest that follows the live edge.
+   */
+  async buildRestartStreamUrl(
+    channel: Channel,
+    program: Program
+  ): Promise<string | null> {
+    if (!isRestartEligible(program, channel)) return null;
+    const start = parseProgramTime(program.start_time);
+    const end = parseProgramTime(program.end_time);
+    if (!start || !end) return null;
+    const manifest = await this.fetchManifest(channel);
+    const template = manifest?.catchup_stream_url_template;
+    if (!template) return null;
+    return template
+      .replace('{start_time}', String(Math.floor(start.getTime() / 1000)))
+      .replace('{end_time}', String(Math.floor(end.getTime() / 1000)));
   }
 
   async buildCatchupStreamUrl(

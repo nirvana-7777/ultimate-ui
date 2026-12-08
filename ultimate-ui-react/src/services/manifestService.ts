@@ -29,12 +29,16 @@ function absolute(url: string, base: string): string {
 
 /**
  * Unproxied stream URL of an encrypted item: the same manifest route plus
- * "/url" (answers {manifest_url, manifest_headers, segment_headers}). Never throws; null means "not available" and the caller keeps
- * the proxied URL from the first call.
+ * "/url" (answers {manifest_url, manifest_headers, segment_headers}). `query` (e.g. "?timeshift=true") is appended to
+ * that /url call. Never throws; null means "not available" and the caller keeps the proxied URL from the first call.
  */
-export async function fetchStreamUrl(endpoint: string, base: string): Promise<string | null> {
+export async function fetchStreamUrl(
+  endpoint: string,
+  base: string,
+  query = ''
+): Promise<string | null> {
   try {
-    const resp = await fetch(`${endpoint}/url`, { credentials: 'omit' });
+    const resp = await fetch(`${endpoint}/url${query}`, { credentials: 'omit' });
     if (!resp.ok) {
       console.warn(`[drm] ${endpoint}/url: HTTP ${resp.status}`);
       return null;

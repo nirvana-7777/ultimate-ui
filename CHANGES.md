@@ -1,3 +1,16 @@
+# Unreleased - Timeshift and Restart (web)
+
+- Live TV can be paused and rewound when the provider keeps a seekable window (Magenta2: 4 h). Plain live playback
+  is unchanged; only when the viewer pauses (the player's own pause button) or uses the new bar under the video
+  (−5 min, −30 s, +30 s, Live) the same player loads the provider's DVR-window stream and continues at the same
+  wall-clock time. Pausing keeps the picture paused. The bar shows the distance to the live edge.
+- Restart: the running programme of a catchup channel gets a "Restart" button (programme details). It plays the
+  programme from its start through the existing catchup route; the scheduled end is still ahead, so the stream
+  follows the live edge.
+- Uses the new backend fields `timeshift_seconds` / `timeshift_manifest_url` of `/channels/<id>/manifest` and
+  `/manifest/url?timeshift=true` for encrypted streams. Needs the matching backend patch.
+- Android and Android TV are not changed yet (ExoPlayer path ignores the timeshift handle).
+
 # Unreleased - VOD details from the backend (web + Android TV)
 
 - New shared `lib/vodMeta.ts` (the VOD counterpart of `programMeta.ts`): folds the new backend attributes

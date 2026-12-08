@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import type { DrmInfo } from '@/lib/drm';
 import { useToast } from '@/lib/toast';
 import { isNative } from '@/lib/platform';
 import { playNative } from '@/lib/nativePlayer';
+import {
+  clampToRange,
+  formatLag,
+  isNearLive,
+  lagBehindLive,
+  resumePosition,
+  type SeekRange,
+} from '@/lib/timeshift';
 
 export interface PlayerState {
   url: string;
@@ -11,6 +19,30 @@ export interface PlayerState {
   subtitle?: string;
   /** Set for DRM-protected streams; absent for unencrypted ones. */
   drm?: DrmInfo | null;
+  /** Live channel whose provider keeps a seekable window (pause / rewind). Web player only. */
+  timeshift?: TimeshiftSource | null;
+}
+
+export interface TimeshiftSource {
+  /** Seekable history the provider offers, in seconds. */
+  windowSeconds: number;
+  /**
+   * The same channel as the provider's DVR-window stream, asked for only when
+   * the viewer pauses or rewinds. null = not available.
+   */
+  resolve: () => Promise<{ url: string; drm: DrmInfo | null } | null>;
+}
+
+/** Shaka's seekable range, or null when it has none (yet). */
+function seekRangeOf(player: any): SeekRange | null {
+  try {
+    const r = player?.seekRange?.();
+    return r && Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start
+      ? { start: r.start, end: r.end }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 interface Props {
@@ -45,6 +77,11 @@ interface Props {
  *     native <video> still plays HLS in Safari and plain files elsewhere.
  *   - Android app (Capacitor): no Shaka at all. The stream is handed to the
  *     native ExoPlayer (Media3) activity and this component renders nothing.
+ *   - Timeshift (state.timeshift): plain live is played exactly as before. Only
+ *     when the viewer pauses or rewinds, the SAME Shaka instance loads the
+ *     provider's DVR-window stream and continues at the same wall-clock time.
+ *     The license filter reads drmRef (not the load-time closure) so the
+ *     switch can bring its own license info.
  */
 export function FloatingPlayer({ state, onClose }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -54,6 +91,15 @@ export function FloatingPlayer({ state, onClose }: Props) {
   const [minimized, setMinimized] = useState(false);
   const [shakaReady, setShakaReady] = useState(false);
   const [drmError, setDrmError] = useState<string | null>(null);
+  // Timeshift: 'live' = the stream as handed in, 'timeshift' = DVR-window stream.
+  const [tsMode, setTsMode] = useState<'live' | 'timeshift'>('live');
+  const [tsBusy, setTsBusy] = useState(false);
+  // True once Shaka (not the <video src> fallback) plays the stream: the only case timeshift can switch.
+  const [tsReady, setTsReady] = useState(false);
+  const [lag, setLag] = useState<number | null>(null);
+  const drmRef = useRef<DrmInfo | null>(null);
+  const switchingRef = useRef(false);
+  const tsFailedRef = useRef(false);
   const { showToast } = useToast();
   const toastRef = useRef(showToast);
   toastRef.current = showToast;
@@ -107,6 +153,13 @@ export function FloatingPlayer({ state, onClose }: Props) {
     const video = videoRef.current;
     const shaka = shakaRef.current; // namespace
     setDrmError(null);
+    setTsMode('live');
+    setTsBusy(false);
+    setTsReady(false);
+    setLag(null);
+    switchingRef.current = false;
+    tsFailedRef.current = false;
+    drmRef.current = state.drm ?? null;
     let cancelled = false;
 
     // Tear down the current instance. unload()/destroy() reject
@@ -164,20 +217,26 @@ export function FloatingPlayer({ state, onClose }: Props) {
             // tags, so Shaka never needs EME for it.
             player.configure({ manifest: { dash: { ignoreDrmInfo: true } } });
           } else {
-            const { servers, headers } = state.drm;
+            const { servers } = state.drm;
             player.configure({ drm: { servers } });
             // License requests need the headers from X-Kodi-Drm-Configs
             // (e.g. CID). The request is raw-challenge POST = Shaka default.
+            // Reads drmRef so a timeshift switch can replace the license info.
             player.getNetworkingEngine().registerRequestFilter(
               (type: number, request: any) => {
                 if (type !== shaka.net.NetworkingEngine.RequestType.LICENSE) return;
-                const ks = Object.keys(servers).find((k) => servers[k] === request.uris[0]);
-                Object.assign(request.headers, ks ? headers[ks] : {});
+                const current = drmRef.current;
+                if (!current) return;
+                const ks = Object.keys(current.servers).find(
+                  (k) => current.servers[k] === request.uris[0]
+                );
+                Object.assign(request.headers, ks ? current.headers[ks] : {});
               }
             );
           }
           playerRef.current = player; // instance, not namespace
           await player.load(state.url);
+          if (!cancelled) setTsReady(true);
           if (!cancelled) {
             // shaka's load() never starts playback by itself (the native
             // path below calls play() explicitly). Autoplay can still be
@@ -256,6 +315,120 @@ export function FloatingPlayer({ state, onClose }: Props) {
     };
   }, [state, shakaReady, native]);
 
+  /**
+   * Leave plain live for the DVR-window stream and continue at the same
+   * wall-clock time (plus offsetSec). resume=false keeps the picture paused
+   * (the viewer pressed pause), resume=true keeps playing (rewind buttons).
+   */
+  const enterTimeshift = useCallback(
+    async (offsetSec: number, resume: boolean) => {
+      const ts = state?.timeshift;
+      const video = videoRef.current;
+      const player = playerRef.current;
+      if (!state || !ts || !video || !player || switchingRef.current) return;
+      switchingRef.current = true;
+      setTsBusy(true);
+      const before = seekRangeOf(player);
+      const savedAt: Date | null = player.getPlayheadTimeAsDate?.() ?? null;
+      const behindLiveSeconds = before ? lagBehindLive(video.currentTime, before) : 0;
+      try {
+        const stream = await ts.resolve();
+        if (!stream) throw new Error('nicht verfügbar');
+        if (playerRef.current !== player) return; // player was replaced meanwhile
+        drmRef.current = stream.drm;
+        if (stream.drm) player.configure({ drm: { servers: stream.drm.servers } });
+        await player.load(stream.url);
+        if (playerRef.current !== player) return;
+        const range = seekRangeOf(player);
+        if (range) {
+          video.currentTime = resumePosition({
+            savedAt,
+            loadedAt: player.getPlayheadTimeAsDate?.() ?? null,
+            currentTime: video.currentTime,
+            behindLiveSeconds,
+            range,
+            offsetSec,
+          });
+        }
+        setTsMode('timeshift');
+        if (resume) {
+          try {
+            await video.play();
+          } catch {}
+        } else {
+          video.pause();
+        }
+      } catch (e) {
+        console.error('Timeshift switch failed', e);
+        if (playerRef.current !== player) return;
+        tsFailedRef.current = true; // never retry in a loop; plain live keeps working
+        toastRef.current(`Timeshift fehlgeschlagen: ${(e as Error).message}`, 'error');
+        // Back to the stream we came from.
+        drmRef.current = state.drm ?? null;
+        try {
+          if (state.drm) player.configure({ drm: { servers: state.drm.servers } });
+          await player.load(state.url);
+          await video.play();
+        } catch {}
+        setTsMode('live');
+      } finally {
+        switchingRef.current = false;
+        setTsBusy(false);
+      }
+    },
+    [state]
+  );
+
+  // Pausing plain live starts timeshift (paused at the same picture), so the
+  // viewer can come back after minutes. Not while switching or after a failure.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (native || !video || !state?.timeshift || tsMode !== 'live') return;
+    const onPause = () => {
+      if (switchingRef.current || tsFailedRef.current || video.ended || !playerRef.current) return;
+      void enterTimeshift(0, false);
+    };
+    video.addEventListener('pause', onPause);
+    return () => video.removeEventListener('pause', onPause);
+  }, [state, native, tsMode, enterTimeshift]);
+
+  // Distance to the live edge, once per second while in timeshift.
+  useEffect(() => {
+    if (native || tsMode !== 'timeshift') return;
+    const tick = () => {
+      const range = seekRangeOf(playerRef.current);
+      const video = videoRef.current;
+      setLag(range && video ? lagBehindLive(video.currentTime, range) : null);
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [native, tsMode, state]);
+
+  const seekBy = (deltaSec: number) => {
+    const video = videoRef.current;
+    if (!video || tsBusy) return;
+    if (tsMode === 'live') {
+      if (deltaSec < 0) void enterTimeshift(deltaSec, true);
+      return;
+    }
+    const range = seekRangeOf(playerRef.current);
+    if (range) video.currentTime = clampToRange(video.currentTime + deltaSec, range);
+    if (video.paused) void video.play().catch(() => {});
+  };
+
+  const goLive = () => {
+    const video = videoRef.current;
+    const player = playerRef.current;
+    if (!video || !player || tsBusy || tsMode !== 'timeshift') return;
+    if (typeof player.goToLive === 'function') player.goToLive();
+    else {
+      const range = seekRangeOf(player);
+      if (range) video.currentTime = range.end;
+    }
+    void video.play().catch(() => {});
+  };
+
   if (native) return null;
 
   return (
@@ -299,6 +472,39 @@ export function FloatingPlayer({ state, onClose }: Props) {
             }
           >
             <video ref={videoRef} id="floating-video" controls playsInline />
+            {state.timeshift && tsReady && (
+              <div className="player-timeshift" role="group" aria-label="Timeshift">
+                <button type="button" onClick={() => seekBy(-300)} disabled={tsBusy} title="5 Minuten zurück">
+                  −5 min
+                </button>
+                <button type="button" onClick={() => seekBy(-30)} disabled={tsBusy} title="30 Sekunden zurück">
+                  −30 s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => seekBy(30)}
+                  disabled={tsBusy || tsMode === 'live'}
+                  title="30 Sekunden vor"
+                >
+                  +30 s
+                </button>
+                <button
+                  type="button"
+                  className={
+                    tsMode === 'live' || isNearLive(lag)
+                      ? 'player-timeshift-live is-live'
+                      : 'player-timeshift-live'
+                  }
+                  onClick={goLive}
+                  disabled={tsBusy || tsMode === 'live'}
+                  title="Zum Live-Bild"
+                >
+                  {tsMode === 'live' || lag === null || isNearLive(lag)
+                    ? '● Live'
+                    : `${formatLag(lag)} · Live`}
+                </button>
+              </div>
+            )}
             <div className="player-info">
               <div className="player-info-title">{state.title}</div>
               {state.subtitle && (
