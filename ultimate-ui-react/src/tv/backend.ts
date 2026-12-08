@@ -72,7 +72,8 @@ function nativeBackend(): TvBackend {
   const plugin = nativePlayer();
   return {
     native: true,
-    play: (req) => plugin.embeddedPlay({ ...req, drm: req.drm ?? undefined }),
+    // `timeshift` is the phone player's swap hint; on TV the interface swaps streams itself.
+    play: (req) => plugin.embeddedPlay({ ...req, drm: req.drm ?? undefined, timeshift: undefined }),
     stop: () => plugin.embeddedStop(),
     setLayout: (rect) => {
       if (!rect) return plugin.embeddedLayout({ fullscreen: true });

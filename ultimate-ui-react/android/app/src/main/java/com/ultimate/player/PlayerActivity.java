@@ -49,6 +49,13 @@ public class PlayerActivity extends AppCompatActivity {
     private TextView closeView;
     private TextView errorView;
     private long resumePosition = C.TIME_UNSET;
+    /**
+     * Optional second stream of the same live channel with the provider's DVR window ("timeshift":
+     * {url, drm?, headers?} in the request). Plain live keeps playing as it always did; only when the
+     * viewer pauses or seeks back, the player swaps to it and continues at the same wall-clock time.
+     */
+    private JSONObject timeshiftRequest;
+    private boolean inTimeshift;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,6 +71,8 @@ public class PlayerActivity extends AppCompatActivity {
             finish();
             return;
         }
+        timeshiftRequest = request.optJSONObject("timeshift");
+        if (timeshiftRequest != null && timeshiftRequest.optString("url", "").isEmpty()) timeshiftRequest = null;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -166,15 +175,54 @@ public class PlayerActivity extends AppCompatActivity {
             public void onPlayerError(@NonNull PlaybackException error) {
                 showError(PlayerSupport.describe(error));
             }
+
+            @Override
+            public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                // Pausing plain live: carry on in the timeshift stream, paused at the same picture.
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                    switchToTimeshift(-1L, true);
+                }
+            }
+
+            @Override
+            public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition,
+                                                @NonNull Player.PositionInfo newPosition, int reason) {
+                // Seeking back in plain live (its window is only about a minute): same, at the target.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && newPosition.positionMs < oldPosition.positionMs) {
+                    switchToTimeshift(PlayerSupport.epochAt(player, newPosition.positionMs), !player.getPlayWhenReady());
+                }
+            }
         });
         playerView.setPlayer(player);
 
+        inTimeshift = false;
         MediaItem item = PlayerSupport.buildMediaItem(request, this::showError);
         if (item == null) return; // buildMediaItem() already showed the reason
         player.setMediaItem(item);
         if (resumePosition != C.TIME_UNSET) player.seekTo(resumePosition);
         player.prepare();
         player.setPlayWhenReady(true);
+    }
+
+    /**
+     * Swaps plain live for the timeshift stream (once per playback). epochMs = wall-clock time to
+     * continue at, -1 = where the playhead is now. Posted, because it is called from player callbacks.
+     */
+    private void switchToTimeshift(long epochMs, boolean paused) {
+        if (timeshiftRequest == null || inTimeshift || player == null) return;
+        inTimeshift = true; // also after a failure: plain live is not left twice
+        final long at = epochMs >= 0 ? epochMs : PlayerSupport.playheadEpochMs(player);
+        final long behindLive = player.getCurrentLiveOffset() == C.TIME_UNSET ? -1L : player.getCurrentLiveOffset();
+        playerView.post(() -> {
+            if (player == null) return;
+            MediaItem item = PlayerSupport.buildMediaItem(timeshiftRequest, this::showError);
+            if (item == null) return;
+            // Without a wall-clock time fall back to the distance behind the live edge.
+            player.addListener(new PlayerSupport.StartAt(player, at, at > 0 ? -1L : behindLive));
+            player.setMediaSource(PlayerSupport.mediaSourceFactory(timeshiftRequest).createMediaSource(item));
+            player.prepare();
+            player.setPlayWhenReady(!paused);
+        });
     }
 
     private void releasePlayer() {

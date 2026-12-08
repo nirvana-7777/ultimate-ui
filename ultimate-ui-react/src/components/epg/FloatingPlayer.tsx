@@ -112,12 +112,23 @@ export function FloatingPlayer({ state, onClose }: Props) {
   // same item can be played again after the native player is closed.
   useEffect(() => {
     if (!native || !state) return;
-    playNative({
-      url: state.url,
-      title: state.title,
-      subtitle: state.subtitle,
-      drm: state.drm,
-    }).catch((e) => toastRef.current(`Player-Fehler: ${(e as Error).message}`, 'error'));
+    (async () => {
+      // Plain live starts as always. The timeshift stream travels along and the native player swaps to
+      // it only when the viewer pauses or seeks back; if it cannot be resolved there is no timeshift.
+      let timeshift = null;
+      try {
+        timeshift = (await state.timeshift?.resolve()) ?? null;
+      } catch {
+        timeshift = null;
+      }
+      await playNative({
+        url: state.url,
+        title: state.title,
+        subtitle: state.subtitle,
+        drm: state.drm,
+        timeshift,
+      });
+    })().catch((e) => toastRef.current(`Player-Fehler: ${(e as Error).message}`, 'error'));
     onCloseRef.current();
   }, [state, native]);
 

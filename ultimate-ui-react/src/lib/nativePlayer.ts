@@ -10,6 +10,20 @@ export interface NativePlayRequest {
   drm?: DrmInfo | null;
   /** Extra HTTP headers for manifest and segment requests. */
   headers?: Record<string, string>;
+  /**
+   * Android TV swap from plain live to the timeshift stream: continue at this wall-clock time
+   * (ms since the Unix epoch, see PlayerStatus.epochMs) ...
+   */
+  startEpochMs?: number;
+  /** ... or, when the stream has no wall-clock time, this far behind the live edge. */
+  startBehindLiveMs?: number;
+  /** Start paused (the viewer pressed pause). */
+  startPaused?: boolean;
+  /**
+   * Phone: the same live channel as the provider's DVR-window stream. The full-screen player keeps
+   * playing plain live and swaps to it only when the viewer pauses or seeks back.
+   */
+  timeshift?: { url: string; drm?: DrmInfo | null; headers?: Record<string, string> } | null;
 }
 
 export interface PluginListenerHandle {
@@ -37,6 +51,10 @@ export interface PlayerStatus {
   playing: boolean;
   seekable: boolean;
   live: boolean;
+  /** Wall-clock time of the playhead (ms since the Unix epoch), -1 = unknown. Absent in older app builds. */
+  epochMs?: number;
+  /** Distance behind the live edge, -1 = unknown or not live. Absent in older app builds. */
+  liveOffsetMs?: number;
 }
 
 export interface NativeAudioTrack {
@@ -81,7 +99,10 @@ export interface EmbeddedLayout {
   height?: number;
 }
 
-type PlayOptions = Omit<NativePlayRequest, 'drm'> & { drm?: DrmInfo };
+type PlayOptions = Omit<NativePlayRequest, 'drm' | 'timeshift'> & {
+  drm?: DrmInfo;
+  timeshift?: { url: string; drm?: DrmInfo; headers?: Record<string, string> } | null;
+};
 
 export interface NativePlayerPlugin {
   // Phone / tablet
@@ -130,7 +151,8 @@ export function nativePlayer(): NativePlayerPlugin {
 
 /** Opens the full-screen ExoPlayer (Media3) activity. Resolves once it is started. */
 export function playNative(req: NativePlayRequest): Promise<void> {
-  return nativePlayer().play({ ...req, drm: req.drm ?? undefined });
+  const timeshift = req.timeshift ? { ...req.timeshift, drm: req.timeshift.drm ?? undefined } : undefined;
+  return nativePlayer().play({ ...req, drm: req.drm ?? undefined, timeshift });
 }
 
 /** Hands a file URL to Android's DownloadManager (notification + Downloads folder). */

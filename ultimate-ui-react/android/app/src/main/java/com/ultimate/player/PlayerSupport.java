@@ -10,6 +10,8 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Format;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
@@ -156,6 +158,81 @@ final class PlayerSupport {
         if (lower.contains(".mpd")) return MimeTypes.APPLICATION_MPD;
         if (lower.contains(".m3u8")) return MimeTypes.APPLICATION_M3U8;
         return null;
+    }
+
+    // ------------------------------------------------------------ timeshift
+
+    /**
+     * Wall-clock time (ms since the Unix epoch) at {@code positionMs} of the current window, or -1
+     * when the stream has no wall-clock timeline. Live DASH with availabilityStartTime 1970 (the
+     * Magenta origin) gives window start + position = real time, which is what lets plain live and
+     * the timeshift stream be lined up on the same picture.
+     */
+    static long epochAt(@NonNull Player player, long positionMs) {
+        Timeline timeline = player.getCurrentTimeline();
+        if (timeline.isEmpty()) return -1L;
+        Timeline.Window window = timeline.getWindow(player.getCurrentMediaItemIndex(), new Timeline.Window());
+        if (window.isPlaceholder || window.windowStartTimeMs == C.TIME_UNSET) return -1L;
+        return window.windowStartTimeMs + positionMs;
+    }
+
+    /** Wall-clock time of the playhead, -1 when unknown. */
+    static long playheadEpochMs(@NonNull Player player) {
+        return epochAt(player, player.getCurrentPosition());
+    }
+
+    /**
+     * One-shot: as soon as the first real timeline of a newly started item is known, moves the
+     * playhead to a wall-clock time (startEpochMs) or, without one, to a distance behind the live
+     * edge (startBehindLiveMs). Used when plain live is swapped for the timeshift stream and must
+     * continue at the same picture. -1 = not given.
+     */
+    static final class StartAt implements Player.Listener {
+        private final ExoPlayer player;
+        private final long startEpochMs;
+        private final long startBehindLiveMs;
+        private boolean done;
+
+        StartAt(ExoPlayer player, long startEpochMs, long startBehindLiveMs) {
+            this.player = player;
+            this.startEpochMs = startEpochMs;
+            this.startBehindLiveMs = startBehindLiveMs;
+        }
+
+        @Override
+        public void onTimelineChanged(@NonNull Timeline timeline, int reason) {
+            if (done || timeline.isEmpty()) return;
+            Timeline.Window window = timeline.getWindow(player.getCurrentMediaItemIndex(), new Timeline.Window());
+            if (window.isPlaceholder) return; // the real timeline arrives with the manifest
+            done = true;
+            player.removeListener(this);
+            long duration = window.getDurationMs();
+            long target;
+            if (startEpochMs > 0 && window.windowStartTimeMs != C.TIME_UNSET) {
+                target = startEpochMs - window.windowStartTimeMs;
+            } else if (startBehindLiveMs >= 0 && duration != C.TIME_UNSET) {
+                target = duration - startBehindLiveMs;
+            } else {
+                return; // nothing to line up with: the stream starts where it normally does
+            }
+            target = Math.max(0L, duration == C.TIME_UNSET ? target : Math.min(target, duration));
+            player.seekTo(target);
+        }
+
+        /** Stops waiting (a different item was started meanwhile). */
+        void cancel() {
+            done = true;
+            player.removeListener(this);
+        }
+    }
+
+    /** A StartAt for the request's startEpochMs / startBehindLiveMs, or null when it names neither. */
+    @Nullable
+    static StartAt startAt(@NonNull ExoPlayer player, @NonNull JSONObject request) {
+        long epoch = request.has("startEpochMs") ? (long) request.optDouble("startEpochMs", -1) : -1L;
+        long behind = request.has("startBehindLiveMs") ? (long) request.optDouble("startBehindLiveMs", -1) : -1L;
+        if (epoch <= 0 && behind < 0) return null;
+        return new StartAt(player, epoch, behind);
     }
 
     static Map<String, String> toMap(JSONObject json) {

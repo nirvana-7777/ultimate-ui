@@ -185,12 +185,21 @@ export default function TvApp() {
   const current = playback.state.channel;
 
   /** Catchup, recording or event: everything that is not the live picture of a channel. */
-  const nonLive = !!(playback.state.catchup || playback.state.recording || playback.state.event || playback.state.vod);
+  const nonLive = !!(
+    playback.state.catchup ||
+    playback.state.recording ||
+    playback.state.event ||
+    playback.state.vod ||
+    playback.state.timeshift
+  );
+  /** Plain live of a channel whose provider keeps a seekable window: pause / rewind are possible. */
+  const canTimeshift =
+    !nonLive && !!playback.state.channel && (playback.state.timeshiftSeconds ?? 0) > 0 && playback.state.status === 'playing';
   const transport = useTransport(
     backend,
     nonLive,
     bannerOn,
-    `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}|${playback.state.vod?.key ?? ''}`
+    `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}|${playback.state.vod?.key ?? ''}|${playback.state.timeshift ? 'ts' : ''}`
   );
   keepBanner.current = nonLive && (transport.status?.playing === false || transport.barFocus);
 
@@ -220,7 +229,7 @@ export default function TvApp() {
   const select = useCallback(
     (channel: TvChannel) => {
       const st = stateRef.current;
-      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && !st.event && !st.vod && st.status !== 'error') {
+      if (st.channel?.uid === channel.uid && !st.catchup && !st.recording && !st.event && !st.vod && !st.timeshift && st.status !== 'error') {
         setPending(null);
         showBanner();
         return;
@@ -288,6 +297,21 @@ export default function TvApp() {
     showBanner();
     void transport.toggle();
   }, [transport, showBanner]);
+
+  /**
+   * Live TV pause / rewind: swaps to the provider's DVR-window stream at the same wall-clock time.
+   * From then on the transport bar drives it like a catchup, and Back / Stop return to plain live.
+   */
+  const { enterTimeshift } = playback;
+  const startTimeshift = useCallback(
+    async (offsetMs: number, paused: boolean) => {
+      showBanner();
+      const result = await enterTimeshift(offsetMs, paused);
+      if (result === 'unsupported') showToast('Timeshift braucht die aktuelle App-Version', 5000);
+      else if (result === 'failed') showToast('Timeshift ist für diesen Sender nicht verfügbar');
+    },
+    [enterTimeshift, showBanner, showToast]
+  );
 
   const refreshTracks = useCallback(() => {
     backend
@@ -497,6 +521,8 @@ export default function TvApp() {
         case 'ok':
           if (playback.state.status === 'error') playback.retry();
           else if (nonLive) togglePause();
+          // A second OK while the banner shows pauses live TV (remotes without a Play/Pause key).
+          else if (bannerOn && canTimeshift) void startTimeshift(0, true);
           else showBanner();
           return true;
         case 'okLong':
@@ -516,13 +542,15 @@ export default function TvApp() {
           return true;
         case 'rewind':
           if (nonLive) seekBy(-1);
-          return nonLive;
+          else if (canTimeshift) void startTimeshift(-10_000, false);
+          return nonLive || canTimeshift;
         case 'fastForward':
           if (nonLive) seekBy(1);
           return nonLive;
         case 'playPause':
           if (nonLive) togglePause();
-          return nonLive;
+          else if (canTimeshift) void startTimeshift(0, true);
+          return nonLive || canTimeshift;
         case 'stop':
           // No stop button in the bar any more; the remote's Stop key still returns to live.
           if (nonLive) backToLive();
@@ -612,9 +640,21 @@ export default function TvApp() {
   const shown = pending ?? current;
 
   const st = playback.state;
-  const transportKind: TransportKind = st.recording ? 'recording' : st.event ? 'event' : st.vod ? 'vod' : 'catchup';
-  const transportTitle = st.recording?.title ?? st.event?.title ?? st.vod?.name ?? st.catchup?.title ?? '';
-  const transportMeta = st.recording
+  const transportKind: TransportKind = st.timeshift
+    ? 'timeshift'
+    : st.recording
+      ? 'recording'
+      : st.event
+        ? 'event'
+        : st.vod
+          ? 'vod'
+          : 'catchup';
+  const transportTitle = st.timeshift
+    ? (st.channel?.display_name ?? '')
+    : (st.recording?.title ?? st.event?.title ?? st.vod?.name ?? st.catchup?.title ?? '');
+  const transportMeta = st.timeshift
+    ? 'Zurück zu Live: Zurück-Taste'
+    : st.recording
     ? (st.recording.channelName ?? '')
     : st.event
       ? [st.event.subtitle, st.event.channel].filter(Boolean).join(' · ')
@@ -661,7 +701,7 @@ export default function TvApp() {
         kind={transportKind}
         title={transportTitle}
         meta={transportMeta}
-        channel={st.catchup ? st.channel : null}
+        channel={st.catchup || st.timeshift ? st.channel : null}
         status={transport.status}
         positionMs={transport.positionMs}
         flash={transport.flash}

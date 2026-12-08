@@ -12,7 +12,7 @@ import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
 import { prefetchImages } from '@/lib/imageCache';
 import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
-import type { AudioQuality } from '@/lib/nativePlayer';
+import type { AudioQuality, NativePlayRequest } from '@/lib/nativePlayer';
 import type { TvChannel } from './types';
 
 // ------------------------------------------------------------------ clock
@@ -408,6 +408,10 @@ export interface PlaybackState {
   event?: EventItem | null;
   /** Set while a VOD video plays; `channel` is then the channel to return to. */
   vod?: VodVideo | null;
+  /** Seconds the provider keeps seekable for this live channel (pause / rewind); 0 or unset = none. */
+  timeshiftSeconds?: number;
+  /** Set while the channel plays as its timeshift (DVR-window) stream; `channel` is the live channel to return to. */
+  timeshift?: boolean;
   status: PlaybackStatus;
   error?: string;
 }
@@ -415,6 +419,8 @@ export interface PlaybackState {
 /** Resolves a channel (or a catchup programme) to a stream and hands it to the video backend. */
 export function useTvPlayback(service: EPGService, backend: TvBackend) {
   const [state, setState] = useState<PlaybackState>({ channel: null, catchup: null, status: 'idle' });
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const reqId = useRef(0);
   const last = useRef<{ channel: TvChannel; program: Program | null } | { recording: RecordingItem } | { event: EventItem } | { vod: VodVideo } | null>(null);
 
@@ -482,8 +488,57 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
         }
         if (id !== reqId.current) return;
         await backend.play({ url, title, subtitle, drm });
+        if (!program) {
+          // Live only: can the viewer pause / rewind this channel? (The manifest is cached from the lookup above.)
+          const seconds = await service.getTimeshiftSeconds(channel).catch(() => 0);
+          if (id === reqId.current) setState((s) => ({ ...s, timeshiftSeconds: seconds }));
+        }
       } catch (e) {
         fail(e instanceof Error && e.message ? e.message : 'Wiedergabe fehlgeschlagen');
+      }
+    },
+    [service, backend]
+  );
+
+  /**
+   * Pause or rewind live TV: swaps the plain live stream for the provider's DVR-window stream and
+   * continues at the same wall-clock time (plus offsetMs, negative = back), paused or playing.
+   * Plain live keeps playing unless the swap really starts. 'unsupported' = the app build or the
+   * stream gives no position to line up with.
+   */
+  const enterTimeshift = useCallback(
+    async (offsetMs: number, paused: boolean): Promise<'ok' | 'unavailable' | 'unsupported' | 'failed'> => {
+      const cur = stateRef.current;
+      const channel = cur.channel;
+      if (!channel || cur.catchup || cur.recording || cur.event || cur.vod || cur.timeshift || !cur.timeshiftSeconds) {
+        return 'unavailable';
+      }
+      const id = ++reqId.current;
+      try {
+        const before = await backend.status();
+        const epoch = before.epochMs ?? -1;
+        const behind = before.liveOffsetMs ?? -1;
+        if (epoch <= 0 && behind < 0) return 'unsupported';
+        const stream = await service.resolveTimeshiftStream(channel);
+        if (!stream || id !== reqId.current) return 'failed';
+        const req: NativePlayRequest = {
+          url: stream.url,
+          title: channel.display_name,
+          subtitle: 'Timeshift',
+          drm: stream.drm,
+          startPaused: paused,
+        };
+        if (epoch > 0) req.startEpochMs = epoch + offsetMs;
+        else req.startBehindLiveMs = Math.max(0, behind - offsetMs);
+        setState((s) => ({ ...s, timeshift: true, status: 'loading' }));
+        await backend.play(req);
+        return 'ok';
+      } catch {
+        // If the swap had already begun, Retry (OK) starts plain live again.
+        if (id === reqId.current && stateRef.current.timeshift) {
+          setState((s) => ({ ...s, status: 'error', error: 'Timeshift fehlgeschlagen' }));
+        }
+        return 'failed';
       }
     },
     [service, backend]
@@ -576,5 +631,5 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
     else void start(l.channel, l.program);
   }, [start, playRecording, playEvent, playVod]);
 
-  return { state, playChannel, playCatchup, playRecording, playEvent, playVod, retry };
+  return { state, playChannel, playCatchup, playRecording, playEvent, playVod, enterTimeshift, retry };
 }

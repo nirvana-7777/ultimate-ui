@@ -55,7 +55,11 @@ import java.util.List;
  *   playbackInfo()                                  {decoder, hardware, codec, width, height, droppedFrames}
  *   setSubtitlesEnabled({enabled})                  subtitles on/off (default off)
  *   setAudioPreferences({language, quality})        preferred audio language ("" = auto) and quality (auto | stereo | ac3)
- *   playerStatus()                                  {positionMs, durationMs (-1 = unknown), playing, seekable, live}
+ *   playerStatus()                                  {positionMs, durationMs (-1 = unknown), playing, seekable, live,
+ *                                                    epochMs (wall-clock time of the playhead, -1 = unknown),
+ *                                                    liveOffsetMs (distance behind the live edge, -1 = unknown)}
+ *   embeddedPlay(request) additionally takes startEpochMs | startBehindLiveMs (where to continue, used when plain
+ *                                                    live is swapped for the timeshift stream) and startPaused
  *   embeddedPlayPause({playing?})                   toggles (or sets) play/pause, resolves {playing}
  *   embeddedSeekTo({positionMs})                    seeks within the current stream
  *   getTracks()                                     {audio: [...], text: [...], textEnabled}
@@ -71,6 +75,8 @@ public class NativePlayerPlugin extends Plugin {
     private PlayerView embeddedView;
     private ExoPlayer embedded;
     private final PlayerSupport.PlaybackProbe probe = new PlayerSupport.PlaybackProbe();
+    /** Waits for the first real timeline of the item just started, to seek to its start position. */
+    private PlayerSupport.StartAt pendingStart;
     /** Something was playing when the app went to the background: rejoin on resume. */
     private boolean resumeEmbedded;
     /** Subtitles stay off until the TV settings switch them on. */
@@ -266,9 +272,13 @@ public class NativePlayerPlugin extends Plugin {
                     return;
                 }
                 applyTrackParams();
+                // A start position from an earlier, unfinished request must not hit this item.
+                if (pendingStart != null) pendingStart.cancel();
+                pendingStart = PlayerSupport.startAt(embedded, request);
+                if (pendingStart != null) embedded.addListener(pendingStart);
                 embedded.setMediaSource(PlayerSupport.mediaSourceFactory(request).createMediaSource(item));
                 embedded.prepare();
-                embedded.setPlayWhenReady(true);
+                embedded.setPlayWhenReady(!request.optBoolean("startPaused", false));
                 resumeEmbedded = true;
                 call.resolve();
             } catch (Exception e) {
@@ -290,6 +300,8 @@ public class NativePlayerPlugin extends Plugin {
                 result.put("playing", false);
                 result.put("seekable", false);
                 result.put("live", false);
+                result.put("epochMs", -1L);
+                result.put("liveOffsetMs", -1L);
             } else {
                 long duration = embedded.getDuration();
                 result.put("positionMs", Math.max(0L, embedded.getCurrentPosition()));
@@ -297,6 +309,9 @@ public class NativePlayerPlugin extends Plugin {
                 result.put("playing", embedded.getPlayWhenReady());
                 result.put("seekable", embedded.isCurrentMediaItemSeekable());
                 result.put("live", embedded.isCurrentMediaItemLive());
+                long liveOffset = embedded.getCurrentLiveOffset();
+                result.put("epochMs", PlayerSupport.playheadEpochMs(embedded));
+                result.put("liveOffsetMs", liveOffset == C.TIME_UNSET ? -1L : liveOffset);
             }
             call.resolve(result);
         });
@@ -470,6 +485,10 @@ public class NativePlayerPlugin extends Plugin {
     public void embeddedStop(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             resumeEmbedded = false;
+            if (pendingStart != null) {
+                pendingStart.cancel();
+                pendingStart = null;
+            }
             if (embedded != null) {
                 embedded.stop();
                 embedded.clearMediaItems();

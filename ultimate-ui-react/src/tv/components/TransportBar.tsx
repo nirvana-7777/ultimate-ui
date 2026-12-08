@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import type { PlayerStatus } from '@/lib/nativePlayer';
-import { clamp, fmtClock } from '../format';
+import { clamp, fmtClock, fmtTime } from '../format';
 import type { TransportAction } from '../transport';
 import type { TvChannel } from '../types';
 import { CatchupIcon } from './CatchupIcon';
 import { TvImage } from './TvImage';
 
-export type TransportKind = 'catchup' | 'recording' | 'event' | 'vod';
+export type TransportKind = 'catchup' | 'recording' | 'event' | 'vod' | 'timeshift';
 
 interface Props {
   visible: boolean;
@@ -22,7 +22,16 @@ interface Props {
   scrubbing: boolean;
 }
 
-const KIND_LABEL: Record<TransportKind, string> = { catchup: '', recording: 'Aufnahme', event: 'Event', vod: 'VOD' };
+const KIND_LABEL: Record<TransportKind, string> = {
+  catchup: '',
+  recording: 'Aufnahme',
+  event: 'Event',
+  vod: 'VOD',
+  timeshift: 'Timeshift',
+};
+
+/** Playhead this close to the live edge counts as live (the player sits a few seconds behind it). */
+const NEAR_LIVE_MS = 30_000;
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg className="tv-transport__icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -55,7 +64,7 @@ const ForwardIcon = () => (
 );
 
 /**
- * Bottom bar for everything that is not live: catchup, recordings and events. What is playing,
+ * Bottom bar for everything that is not plain live: catchup, recordings, events and timeshift. What is playing,
  * where we are in it, and the three controls. The remote drives it directly (Left / Right seek,
  * OK pauses, Back (or the remote's Stop key) returns to live), the buttons light up to show what was pressed.
  */
@@ -65,6 +74,24 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
   const playing = status?.playing ?? true;
   const canSeek = status ? status.seekable : true;
   const label = KIND_LABEL[kind];
+
+  // Timeshift: the bar spans the provider's window, so show the time of day and the distance to live
+  // instead of a position in a four-hour "film". positionMs may be a pending seek target.
+  const isTs = kind === 'timeshift';
+  const moved = status ? positionMs - status.positionMs : 0;
+  const epoch = status && (status.epochMs ?? -1) > 0 ? status.epochMs! + moved : null;
+  const lagMs =
+    status && (status.liveOffsetMs ?? -1) >= 0
+      ? Math.max(0, status.liveOffsetMs! - moved)
+      : Math.max(0, duration - positionMs);
+  const leftLabel = isTs ? (epoch ? fmtTime(epoch) : `-${fmtClock(lagMs)}`) : fmtClock(positionMs);
+  const rightLabel = isTs
+    ? lagMs <= NEAR_LIVE_MS
+      ? 'LIVE'
+      : `-${fmtClock(lagMs)}`
+    : duration
+      ? `-${fmtClock(Math.max(0, duration - positionMs))}`
+      : '—';
 
   const button = (action: TransportAction, name: string, icon: ReactNode, opts: { primary?: boolean; dim?: boolean } = {}) => (
     <div
@@ -102,12 +129,12 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
       </div>
 
       <div className={`tv-transport__progress ${scrubbing ? 'is-scrubbing' : ''}`}>
-        <span className="tv-transport__time">{fmtClock(positionMs)}</span>
+        <span className="tv-transport__time">{leftLabel}</span>
         <div className="tv-transport__track">
           <div className="tv-transport__fill" style={{ width: `${pct}%` }} />
           {duration > 0 && <div className="tv-transport__knob" style={{ left: `${pct}%` }} />}
         </div>
-        <span className="tv-transport__time">{duration ? `-${fmtClock(Math.max(0, duration - positionMs))}` : '—'}</span>
+        <span className="tv-transport__time">{rightLabel}</span>
       </div>
 
       <div className="tv-transport__controls">

@@ -9,7 +9,13 @@
   follows the live edge.
 - Uses the new backend fields `timeshift_seconds` / `timeshift_manifest_url` of `/channels/<id>/manifest` and
   `/manifest/url?timeshift=true` for encrypted streams. Needs the matching backend patch.
-- Android and Android TV are not changed yet (ExoPlayer path ignores the timeshift handle).
+- Android TV: Play/Pause, Rewind (or a second OK while the banner shows) on a live channel with a provider window swaps
+  to the DVR-window stream at the same wall-clock time (paused for Pause). From then on the transport bar works like
+  for catchup (Left/Right seek, OK pause) and shows the time of day and the distance to live ("LIVE" near the edge);
+  Back or Stop return to plain live. Needs an app build with the updated NativePlayer plugin (status fields
+  `epochMs` / `liveOffsetMs`, `embeddedPlay` start position); older builds answer with a hint instead.
+- Android phone: the full-screen player keeps playing plain live; the timeshift stream travels along and the player
+  swaps to it when the viewer pauses or seeks back, continuing at the same time.
 
 # Unreleased - VOD details from the backend (web + Android TV)
 
