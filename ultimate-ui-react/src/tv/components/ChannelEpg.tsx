@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { isCatchupEligible } from '@/lib/catchup';
+import { isCatchupEligible, isRestartEligible } from '@/lib/catchup';
 import { initials, lanePeople, type LanePerson } from '@/lib/people';
 import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
@@ -166,6 +166,8 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   const record = useRecordActions(channel.provider, onNotice);
   /** Index of the focused person in the details' person row; null while the list has the focus. */
   const [personIdx, setPersonIdx] = useState<number | null>(null);
+  /** The "Von vorn" button of the running programme has the focus (Right from the list; OK restarts). */
+  const [restartFocus, setRestartFocus] = useState(false);
 
   // Start on the running programme (or the next one) as soon as data is there.
   useEffect(() => {
@@ -179,7 +181,13 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   const sel = idx >= 0 ? programs[idx] : null;
   const people = useMemo(() => (sel ? lanePeople(sel.program) : []), [sel]);
   // Another programme (or no people at all) always hands the focus back to the list.
-  useEffect(() => setPersonIdx(null), [selStart]);
+  useEffect(() => {
+    setPersonIdx(null);
+    setRestartFocus(false);
+  }, [selStart]);
+  // Only the running programme of a catchup channel can be restarted.
+  const restartOk =
+    !!sel && sel.start <= now && now < sel.end && isRestartEligible(sel.program, channel, new Date(now));
 
   useEffect(() => {
     if (idx < 0) return;
@@ -206,6 +214,16 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   };
 
   useRemote((e) => {
+    // "Von vorn" button: OK restarts the programme, Right goes on to the people, anything else returns to the list.
+    if (restartFocus) {
+      setRestartFocus(false);
+      if (e.key === 'ok') {
+        if (sel) onPlayCatchup(sel.program);
+      } else if (e.key === 'right' && people.length > 0) {
+        setPersonIdx(0);
+      }
+      return true;
+    }
     // Person row: Left/Right walk through the people, everything else returns to the list.
     if (personIdx !== null) {
       switch (e.key) {
@@ -228,7 +246,8 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
     }
     switch (e.key) {
       case 'right':
-        if (people.length > 0) setPersonIdx(0);
+        if (restartOk) setRestartFocus(true);
+        else if (people.length > 0) setPersonIdx(0);
         break;
       case 'left':
       case 'back':
@@ -333,6 +352,7 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
         timer={sel ? record.timerFor(sel.program) : undefined}
         people={people}
         personIdx={personIdx}
+        restart={restartOk ? { focused: restartFocus } : undefined}
       />
     </>
   );
@@ -407,6 +427,7 @@ export function ProgramDetails({
   timer,
   people,
   personIdx,
+  restart,
 }: {
   item: TimedProgram | null;
   channel: TvChannel;
@@ -414,6 +435,8 @@ export function ProgramDetails({
   timer?: TimerItem;
   people: LanePerson[];
   personIdx: number | null;
+  /** Set (by the channel's programme list only) when the running programme can be played from its start. */
+  restart?: { focused: boolean };
 }) {
   // The picture follows the selection a moment later, so holding Down does not fetch one per row.
   const picUrl = useDebounced(item?.program.image_url || item?.program.icon_url || '', PIC_DELAY_MS);
@@ -459,6 +482,9 @@ export function ProgramDetails({
           <Fact label="Regie">{typeof pr.directors === 'string' ? pr.directors : ''}</Fact>
           <Fact label="Besetzung">{cast}</Fact>
         </>
+      )}
+      {restart && (
+        <div className={`tv-button tv-button--small ${restart.focused ? 'is-focused' : ''}`}>⏮ Von vorn</div>
       )}
       {future && (
         <div className={`tv-button tv-button--small ${timer ? 'is-set' : ''}`}>

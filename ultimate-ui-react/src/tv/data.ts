@@ -12,7 +12,9 @@ import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
 import { prefetchImages } from '@/lib/imageCache';
 import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
-import type { AudioQuality, NativePlayRequest } from '@/lib/nativePlayer';
+import { isRestartEligible } from '@/lib/catchup';
+import { START_AT_WINDOW_START_MS } from '@/lib/timeshift';
+import type { AudioQuality, NativePlayRequest, PlayerStatus } from '@/lib/nativePlayer';
 import type { TvChannel } from './types';
 
 // ------------------------------------------------------------------ clock
@@ -446,6 +448,33 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
     [backend]
   );
 
+  /**
+   * Restart: the player must begin at the start of the programme's window. The native start position
+   * is applied when the manifest arrives; if the player still ended up at the live edge (it starts
+   * dynamic streams there, the web player did the same), seek once from here. Gives up after ~12 s.
+   */
+  const ensureWindowStart = useCallback(
+    async (id: number) => {
+      for (let i = 0; i < 24 && id === reqId.current; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        let st: PlayerStatus;
+        try {
+          st = await backend.status();
+        } catch {
+          return;
+        }
+        if (!st.playing || st.durationMs <= 0) continue; // not running yet
+        // A long window with the playhead at its end: move to the start. (A programme that began a
+        // minute ago has a short window, and the end of it is where it should be.)
+        if (st.durationMs > 120_000 && st.durationMs - st.positionMs < 60_000) {
+          await backend.seekTo(0).catch(() => {});
+        }
+        return;
+      }
+    },
+    [backend]
+  );
+
   const start = useCallback(
     async (channel: TvChannel, program: Program | null) => {
       const id = ++reqId.current;
@@ -460,11 +489,17 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
         let title = channel.display_name;
         let subtitle = 'Live';
 
+        // The running programme of a catchup channel is a restart: same route, scheduled end still ahead.
+        const restart = !!program && isRestartEligible(program, channel);
         if (program) {
-          url = await service.buildCatchupStreamUrl(channel, program);
-          if (!url) return fail('Catchup für diese Sendung nicht mehr verfügbar');
+          url = restart
+            ? await service.buildRestartStreamUrl(channel, program)
+            : await service.buildCatchupStreamUrl(channel, program);
+          if (!url) {
+            return fail(restart ? 'Restart für diese Sendung nicht möglich' : 'Catchup für diese Sendung nicht mehr verfügbar');
+          }
           title = program.title;
-          subtitle = `Catchup · ${program.start_time_local ?? ''}`.trim();
+          subtitle = `${restart ? 'Restart' : 'Catchup'} · ${program.start_time_local ?? ''}`.trim();
         } else {
           const resolved = await service.resolveLiveStreamUrl(channel);
           url = resolved.url;
@@ -478,7 +513,10 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
           // A broken DRM header must not block clear streams; an encrypted one fails visibly in the player.
           drm = null;
         }
-        if (program && drm) {
+        if (program && drm && restart) {
+          // Encrypted restart: the origin's begin= URL (the channel's license info is the same as for live).
+          url = (await service.resolveRestartDirectUrl(channel, program)) ?? url;
+        } else if (program && drm) {
           // Encrypted catchup: prefer the event's own unproxied stream and its license info.
           const event = await service.resolveEventStream(channel, program);
           if (event) {
@@ -487,7 +525,14 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
           }
         }
         if (id !== reqId.current) return;
-        await backend.play({ url, title, subtitle, drm });
+        await backend.play({
+          url,
+          title,
+          subtitle,
+          drm,
+          startBehindLiveMs: restart ? START_AT_WINDOW_START_MS : undefined,
+        });
+        if (restart) void ensureWindowStart(id);
         if (!program) {
           // Live only: can the viewer pause / rewind this channel? (The manifest is cached from the lookup above.)
           const seconds = await service.getTimeshiftSeconds(channel).catch(() => 0);
@@ -497,7 +542,7 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
         fail(e instanceof Error && e.message ? e.message : 'Wiedergabe fehlgeschlagen');
       }
     },
-    [service, backend]
+    [service, backend, ensureWindowStart]
   );
 
   /**

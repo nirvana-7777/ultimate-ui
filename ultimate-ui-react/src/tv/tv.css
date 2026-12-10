@@ -1073,6 +1073,11 @@ html.tv-mode body {
   background: rgba(255, 255, 255, 0.16);
 }
 
+.tv-button.is-focused {
+  background: rgba(255, 255, 255, 0.18);
+  outline: 0.2rem solid #fff;
+}
+
 .tv-rec-dot {
   display: inline-block;
   width: 1.1rem;

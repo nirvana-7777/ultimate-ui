@@ -20,6 +20,10 @@
 - Restart now starts at the beginning of the programme: the origin's manifest already begins there
   (`begin=` without `end` gives a dynamic manifest whose window starts at the programme start, verified with curl), but
   players start dynamic streams at the live edge. Web seeks to the start of the seek range, Android to the window start.
+- Android TV Restart: the programme details of the running programme (channel list, right column) show a "Von vorn"
+  button. Right from the list focuses it, OK plays the programme from its start (catchup route with the end still
+  ahead; encrypted channels use the origin's begin= URL). The player is moved to the window start if it still lands
+  near the live edge; Back returns to live as for catchup. Not in the programme guide grid yet.
 - Android phone: the full-screen player keeps playing plain live; the timeshift stream travels along and the player
   swaps to it when the viewer pauses or seeks back, continuing at the same time.
 
