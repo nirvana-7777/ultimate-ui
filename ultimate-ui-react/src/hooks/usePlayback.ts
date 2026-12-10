@@ -125,13 +125,24 @@ export function usePlayback(service: EPGService) {
         }
         const { drm, ok } = await loadDrm(channel);
         if (!ok) return;
-        // Encrypted channel: prefer the event's unproxied stream + its license info.
-        const event = drm ? await service.resolveEventStream(channel, program) : null;
+        // Encrypted channel: play the unproxied stream with its license info. Catchup takes the event's
+        // stream; a restart takes the begin= URL of the running programme (the channel's license info
+        // is the same as for live).
+        let playUrl = url;
+        let playDrm = drm;
+        if (drm && restart) {
+          playUrl = (await service.resolveRestartDirectUrl(channel, program)) ?? url;
+        } else if (drm) {
+          const event = await service.resolveEventStream(channel, program);
+          playUrl = event?.url ?? url;
+          playDrm = event?.drm ?? drm;
+        }
+        if (restart) console.info('[restart] playing', playUrl);
         setPlayer({
-          url: event?.url ?? url,
+          url: playUrl,
           title: program.title,
           subtitle: `${restart ? 'Restart' : 'Catchup'} · ${program.start_time_local}`,
-          drm: event?.drm ?? drm,
+          drm: playDrm,
           startAtWindowStart: restart,
         });
       } catch {

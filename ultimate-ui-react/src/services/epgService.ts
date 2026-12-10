@@ -463,6 +463,25 @@ export class EPGService {
       .replace('{end_time}', String(Math.floor(end.getTime() / 1000)));
   }
 
+  /**
+   * Encrypted channels play the origin's manifest directly (like live and catchup). For a restart that
+   * is the unproxied begin= URL of the running programme, from /manifest/url?start_time=&end_time=
+   * (the scheduled end may still be ahead). Not the `events` route: that resolves the EPG event id as
+   * a playback id, which for a running programme is not the programme from its start. null = keep
+   * the proxied catchup URL.
+   */
+  async resolveRestartDirectUrl(channel: Channel, program: Program): Promise<string | null> {
+    const base = (this.config.ultimateBackendPublicUrl || '').replace(/\/+$/, '');
+    const start = parseProgramTime(program.start_time);
+    const end = parseProgramTime(program.end_time);
+    if (!base || !channel?.provider || !start || !end) return null;
+    const endpoint = `${base}/api/providers/${encodeURIComponent(
+      channel.provider
+    )}/channels/${encodeURIComponent(String(channel.id))}/manifest`;
+    const query = `?start_time=${Math.floor(start.getTime() / 1000)}&end_time=${Math.floor(end.getTime() / 1000)}`;
+    return fetchStreamUrl(endpoint, base, query);
+  }
+
   async buildCatchupStreamUrl(
     channel: Channel,
     program: Program

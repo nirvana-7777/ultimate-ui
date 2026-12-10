@@ -14,6 +14,9 @@
   for catchup (Left/Right seek, OK pause) and shows the time of day and the distance to live ("LIVE" near the edge);
   Back or Stop return to plain live. Needs an app build with the updated NativePlayer plugin (status fields
   `epochMs` / `liveOffsetMs`, `embeddedPlay` start position); older builds answer with a hint instead.
+- Restart on encrypted channels no longer uses the `events` route (it resolved the EPG event id as a playback id,
+  which for a running programme is not the programme from its start). It plays the origin's `begin=` manifest via
+  `/manifest/url?start_time=&end_time=` with the channel's license info; the console logs the URL (`[restart] playing`).
 - Restart now starts at the beginning of the programme: the origin's manifest already begins there
   (`begin=` without `end` gives a dynamic manifest whose window starts at the programme start, verified with curl), but
   players start dynamic streams at the live edge. Web seeks to the start of the seek range, Android to the window start.
