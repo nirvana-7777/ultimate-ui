@@ -64,3 +64,9 @@ export function resumePosition(args: {
       : range.end - behindLiveSeconds;
   return clampToRange(base + offsetSec, range);
 }
+
+/**
+ * startBehindLiveMs value for a stream that must start at the beginning of its window (restart of a
+ * running programme): larger than any window, the native player clamps it to the window start.
+ */
+export const START_AT_WINDOW_START_MS = 24 * 60 * 60 * 1000;

@@ -56,6 +56,8 @@ public class PlayerActivity extends AppCompatActivity {
      */
     private JSONObject timeshiftRequest;
     private boolean inTimeshift;
+    /** The request's start position (restart) applies to the first start only, not to a resume after the app was in the background. */
+    private boolean startApplied;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -198,6 +200,11 @@ public class PlayerActivity extends AppCompatActivity {
         inTimeshift = false;
         MediaItem item = PlayerSupport.buildMediaItem(request, this::showError);
         if (item == null) return; // buildMediaItem() already showed the reason
+        if (!startApplied) {
+            startApplied = true;
+            PlayerSupport.StartAt startAt = PlayerSupport.startAt(player, request);
+            if (startAt != null) player.addListener(startAt);
+        }
         player.setMediaItem(item);
         if (resumePosition != C.TIME_UNSET) player.seekTo(resumePosition);
         player.prepare();

@@ -132,6 +132,7 @@ export function usePlayback(service: EPGService) {
           title: program.title,
           subtitle: `${restart ? 'Restart' : 'Catchup'} · ${program.start_time_local}`,
           drm: event?.drm ?? drm,
+          startAtWindowStart: restart,
         });
       } catch {
         showToast(

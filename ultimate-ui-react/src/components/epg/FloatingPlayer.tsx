@@ -5,6 +5,7 @@ import { useToast } from '@/lib/toast';
 import { isNative } from '@/lib/platform';
 import { playNative } from '@/lib/nativePlayer';
 import {
+  START_AT_WINDOW_START_MS,
   clampToRange,
   formatLag,
   isNearLive,
@@ -21,6 +22,11 @@ export interface PlayerState {
   drm?: DrmInfo | null;
   /** Live channel whose provider keeps a seekable window (pause / rewind). Web player only. */
   timeshift?: TimeshiftSource | null;
+  /**
+   * Restart of a running programme: the manifest is dynamic, but its window starts at the programme
+   * start. Players begin dynamic streams at the live edge, so start at the window start instead.
+   */
+  startAtWindowStart?: boolean;
 }
 
 export interface TimeshiftSource {
@@ -127,6 +133,7 @@ export function FloatingPlayer({ state, onClose }: Props) {
         subtitle: state.subtitle,
         drm: state.drm,
         timeshift,
+        startBehindLiveMs: state.startAtWindowStart ? START_AT_WINDOW_START_MS : undefined,
       });
     })().catch((e) => toastRef.current(`Player-Fehler: ${(e as Error).message}`, 'error'));
     onCloseRef.current();
@@ -247,6 +254,10 @@ export function FloatingPlayer({ state, onClose }: Props) {
           }
           playerRef.current = player; // instance, not namespace
           await player.load(state.url);
+          if (state.startAtWindowStart && !cancelled) {
+            const range = seekRangeOf(player);
+            if (range) video.currentTime = range.start;
+          }
           if (!cancelled) setTsReady(true);
           if (!cancelled) {
             // shaka's load() never starts playback by itself (the native

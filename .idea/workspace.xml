@@ -4,17 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="gitignore">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/CHANGES.md" beforeDir="false" afterPath="$PROJECT_DIR$/CHANGES.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/FloatingPlayer.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/FloatingPlayer.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ProgramRow.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/ProgramRow.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/hooks/usePlayback.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/hooks/usePlayback.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/lib/catchup.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/lib/catchup.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/services/epgService.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/services/epgService.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/services/manifestService.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/services/manifestService.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/styles/modals-player.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/styles/modals-player.css" afterDir="false" />
-    </list>
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="timeshift androidtv" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -88,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00210" summary="add person lane">
-      <option name="closed" value="true" />
-      <created>1795777729584</created>
-      <option name="number" value="00210" />
-      <option name="presentableId" value="LOCAL-00210" />
-      <option name="project" value="LOCAL" />
-      <updated>1795777729585</updated>
-    </task>
-    <task id="LOCAL-00211" summary="add person lane">
-      <option name="closed" value="true" />
-      <created>1795799324291</created>
-      <option name="number" value="00211" />
-      <option name="presentableId" value="LOCAL-00211" />
-      <option name="project" value="LOCAL" />
-      <updated>1795799324291</updated>
     </task>
     <task id="LOCAL-00212" summary="add person lane">
       <option name="closed" value="true" />
@@ -481,15 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796584625287</updated>
     </task>
-    <option name="localTasksCounter" value="259" />
+    <task id="LOCAL-00259" summary="timeshift ui">
+      <option name="closed" value="true" />
+      <created>1796729606069</created>
+      <option name="number" value="00259" />
+      <option name="presentableId" value="LOCAL-00259" />
+      <option name="project" value="LOCAL" />
+      <updated>1796729606069</updated>
+    </task>
+    <task id="LOCAL-00260" summary="timeshift androidtv">
+      <option name="closed" value="true" />
+      <created>1796729831273</created>
+      <option name="number" value="00260" />
+      <option name="presentableId" value="LOCAL-00260" />
+      <option name="project" value="LOCAL" />
+      <updated>1796729831273</updated>
+    </task>
+    <option name="localTasksCounter" value="261" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add android exoplayer" />
-    <MESSAGE value="add androidtv" />
     <MESSAGE value="increase size limit" />
     <MESSAGE value="feedback tv" />
     <MESSAGE value="fixes bar" />
@@ -513,6 +501,8 @@
     <MESSAGE value="vod details" />
     <MESSAGE value="vod season" />
     <MESSAGE value="gitignore" />
-    <option name="LAST_COMMIT_MESSAGE" value="gitignore" />
+    <MESSAGE value="timeshift ui" />
+    <MESSAGE value="timeshift androidtv" />
+    <option name="LAST_COMMIT_MESSAGE" value="timeshift androidtv" />
   </component>
 </project>

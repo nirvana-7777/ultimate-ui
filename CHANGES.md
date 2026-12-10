@@ -14,6 +14,9 @@
   for catchup (Left/Right seek, OK pause) and shows the time of day and the distance to live ("LIVE" near the edge);
   Back or Stop return to plain live. Needs an app build with the updated NativePlayer plugin (status fields
   `epochMs` / `liveOffsetMs`, `embeddedPlay` start position); older builds answer with a hint instead.
+- Restart now starts at the beginning of the programme: the origin's manifest already begins there
+  (`begin=` without `end` gives a dynamic manifest whose window starts at the programme start, verified with curl), but
+  players start dynamic streams at the live edge. Web seeks to the start of the seek range, Android to the window start.
 - Android phone: the full-screen player keeps playing plain live; the timeshift stream travels along and the player
   swaps to it when the viewer pauses or seeks back, continuing at the same time.
 
