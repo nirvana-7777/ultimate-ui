@@ -256,7 +256,25 @@ export function FloatingPlayer({ state, onClose }: Props) {
           await player.load(state.url);
           if (state.startAtWindowStart && !cancelled) {
             const range = seekRangeOf(player);
-            if (range) video.currentTime = range.start;
+            console.info('[restart] after load', {
+              range,
+              windowSeconds: range ? Math.round(range.end - range.start) : null,
+              currentTime: video.currentTime,
+              playhead: player.getPlayheadTimeAsDate?.()?.toISOString?.() ?? null,
+            });
+            if (range) {
+              const target = range.start;
+              video.currentTime = target;
+              // One check once playback runs: if something moved the playhead back to the live edge,
+              // seek again, and log what the player reports.
+              const recheck = () => {
+                video.removeEventListener('playing', recheck);
+                const now = seekRangeOf(player);
+                console.info('[restart] playing', { currentTime: video.currentTime, target, range: now });
+                if (!cancelled && now && video.currentTime > target + 60) video.currentTime = now.start;
+              };
+              video.addEventListener('playing', recheck);
+            }
           }
           if (!cancelled) setTsReady(true);
           if (!cancelled) {
