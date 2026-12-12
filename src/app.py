@@ -43,8 +43,8 @@ from werkzeug.exceptions import HTTPException
 
 from . import __version__
 from .api_client import (
-    UltimateBackendClient,
     RecordingServiceClient,
+    UltimateBackendClient,
     UpstreamError,
     VodCrawlerClient,
     WebEPGClient,
