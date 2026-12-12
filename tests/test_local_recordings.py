@@ -1,7 +1,7 @@
 """/api/local-recordings: allow-listed proxy to ultimate-recording."""
 
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 import requests
