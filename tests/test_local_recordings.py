@@ -84,7 +84,9 @@ def test_delete_answers_204(client, configured, rec_client):
     rec_client.call.return_value = None
     r = client.delete("/api/local-recordings/timers/abc123", headers=CSRF)
     assert r.status_code == 204
-    rec_client.call.assert_called_once_with("DELETE", "/timers/abc123", params=None, json=None)
+    rec_client.call.assert_called_once_with(
+        "DELETE", "/timers/abc123", params=None, json=None
+    )
 
 
 def test_stop_is_forwarded(client, configured, rec_client):
@@ -106,7 +108,9 @@ def test_stop_is_forwarded(client, configured, rec_client):
         ("POST", "recordings", 405),
     ],
 )
-def test_everything_else_is_refused(client, configured, rec_client, method, path, status):
+def test_everything_else_is_refused(
+    client, configured, rec_client, method, path, status
+):
     r = client.open(f"/api/local-recordings/{path}", method=method, headers=CSRF)
     assert r.status_code == status
     rec_client.call.assert_not_called()
@@ -125,7 +129,12 @@ def test_recording_service_error_body_is_readable():
     resp = requests.Response()
     resp.status_code = 409
     resp._content = json.dumps(
-        {"error": {"code": "capture_conflict", "message": "Mehr als 2 Sender gleichzeitig"}}
+        {
+            "error": {
+                "code": "capture_conflict",
+                "message": "Mehr als 2 Sender gleichzeitig",
+            }
+        }
     ).encode()
     assert _upstream_message(resp) == "Mehr als 2 Sender gleichzeitig"
 
