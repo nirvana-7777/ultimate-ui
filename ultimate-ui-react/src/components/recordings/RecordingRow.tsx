@@ -73,6 +73,7 @@ export const RecordingRow = memo(function RecordingRow({
           ))}
         </div>
         {item.plot && <p className="rec-plot">{item.plot}</p>}
+        {item.note && <p className="rec-plot">{item.note}</p>}
       </div>
 
       <div className="rec-actions">
@@ -80,6 +81,11 @@ export const RecordingRow = memo(function RecordingRow({
           <button className="btn-play" disabled={busy} onClick={() => onPlay(item)}>
             ▶ Play
           </button>
+        )}
+        {item.downloadUrl && (
+          <a className="btn-reminder" href={item.downloadUrl} download title="Datei öffnen oder herunterladen (MPEG-TS, z. B. für VLC/Kodi)" aria-label={`${item.title} herunterladen`}>
+            ⬇
+          </a>
         )}
         {editable && (
           <button className="btn-play btn-record" disabled={busy} onClick={() => onUpdate(item)}>
@@ -90,7 +96,7 @@ export const RecordingRow = memo(function RecordingRow({
           className="btn-reminder"
           disabled={busy}
           onClick={() => onDelete(item)}
-          title="Aufnahme beim Provider löschen"
+          title={item.source === 'local' ? 'Lokale Aufnahme löschen' : 'Aufnahme beim Provider löschen'}
           aria-label={`${item.title} löschen`}
         >
           🗑

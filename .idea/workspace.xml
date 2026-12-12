@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="timeshift restart" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="timeshift tv restart" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00214" summary="hero details scaling">
-      <option name="closed" value="true" />
-      <created>1795871908839</created>
-      <option name="number" value="00214" />
-      <option name="presentableId" value="LOCAL-00214" />
-      <option name="project" value="LOCAL" />
-      <updated>1795871908840</updated>
-    </task>
-    <task id="LOCAL-00215" summary="use swipe navigation">
-      <option name="closed" value="true" />
-      <created>1795900546493</created>
-      <option name="number" value="00215" />
-      <option name="presentableId" value="LOCAL-00215" />
-      <option name="project" value="LOCAL" />
-      <updated>1795900546493</updated>
     </task>
     <task id="LOCAL-00216" summary="add android">
       <option name="closed" value="true" />
@@ -471,14 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1796871038356</updated>
     </task>
-    <option name="localTasksCounter" value="263" />
+    <task id="LOCAL-00263" summary="timeshift restart">
+      <option name="closed" value="true" />
+      <created>1796887582721</created>
+      <option name="number" value="00263" />
+      <option name="presentableId" value="LOCAL-00263" />
+      <option name="project" value="LOCAL" />
+      <updated>1796887582721</updated>
+    </task>
+    <task id="LOCAL-00264" summary="timeshift tv restart">
+      <option name="closed" value="true" />
+      <created>1796889499119</created>
+      <option name="number" value="00264" />
+      <option name="presentableId" value="LOCAL-00264" />
+      <option name="project" value="LOCAL" />
+      <updated>1796889499119</updated>
+    </task>
+    <option name="localTasksCounter" value="265" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="feedback tv" />
     <MESSAGE value="fixes bar" />
     <MESSAGE value="cache channels" />
     <MESSAGE value="add main menu" />
@@ -503,6 +502,7 @@
     <MESSAGE value="timeshift ui" />
     <MESSAGE value="timeshift androidtv" />
     <MESSAGE value="timeshift restart" />
-    <option name="LAST_COMMIT_MESSAGE" value="timeshift restart" />
+    <MESSAGE value="timeshift tv restart" />
+    <option name="LAST_COMMIT_MESSAGE" value="timeshift tv restart" />
   </component>
 </project>

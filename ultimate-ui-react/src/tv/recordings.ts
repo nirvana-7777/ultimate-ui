@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useProviderTimers } from '@/hooks/useProviderTimers';
 import { findTimerForProgram, typesForSingleEvent } from '@/lib/recordings';
 import type { Program } from '@/lib/types';
-import { cloudRecordings } from '@/services/recordingsService';
+import { cloudRecordings, recordingBackend } from '@/services/recordingsService';
 import type { TvChannel } from './types';
 
 /** Plans a one-shot recording of an EPG event (same timer types and defaults as the web dialog, no padding). */
@@ -45,7 +45,7 @@ export function useRecordActions(provider: string | null | undefined, onNotice: 
       try {
         const existing = findTimerForProgram(timers, program);
         if (existing) {
-          await cloudRecordings.deleteTimer(existing);
+          await recordingBackend(existing.source).deleteTimer(existing);
           remove(existing.key);
           onNotice(`Aufnahme „${program.title}“ gelöscht`);
         } else {

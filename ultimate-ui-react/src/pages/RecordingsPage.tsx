@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useRecordingProviders, useRecordings, useTimers } from '@/hooks/useRecordings';
 import { getConfig } from '@/lib/api';
 import {
-  LOCAL_RECORDINGS_ENABLED,
+  localRecordingsEnabled,
   NotAvailableError,
   recordingBackend,
 } from '@/services/recordingsService';
@@ -17,14 +17,14 @@ import { findTimerForRecording } from '@/lib/recordings';
 import type { Channel, Program } from '@/lib/types';
 import type { RecordingItem, RecordingSource, TimerItem } from '@/lib/recordings';
 
-/** Recordings of the providers (cloud) and their timers; local recordings plug in via the source switch. */
+/** Recordings of the providers (cloud) and of ultimate-recording (local), plus their timers; the source switch appears when RECORDING_SERVICE_URL is set. */
 export function RecordingsPage() {
   const { showToast } = useToast();
   const timezone = useMemo(() => getConfig().ui.timezone, []);
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'timers' ? 'timers' : 'recordings';
-  const source: RecordingSource =
-    LOCAL_RECORDINGS_ENABLED && params.get('source') === 'local' ? 'local' : 'cloud';
+  const localOn = useMemo(() => localRecordingsEnabled(), []);
+  const source: RecordingSource = localOn && params.get('source') === 'local' ? 'local' : 'cloud';
   const provider = params.get('provider') || null;
   const showInactive = params.get('inactive') === '1';
   const [q, setQ] = useState(params.get('q') ?? '');
@@ -199,7 +199,7 @@ export function RecordingsPage() {
           ))}
         </div>
 
-        {LOCAL_RECORDINGS_ENABLED && (
+        {localOn && (
           <div className="vod-segment" role="tablist" aria-label="Quelle">
             {(['cloud', 'local'] as const).map((s) => (
               <button

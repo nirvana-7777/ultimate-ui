@@ -41,6 +41,7 @@ class TestAppRoutes:
             "webepg",
             "ultimate_backend",
             "vod_crawler",
+            "recording_service",
             "ui",
             "player",
             "database",

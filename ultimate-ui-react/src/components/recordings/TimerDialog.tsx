@@ -2,11 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/lib/toast';
 import type { Channel, Program } from '@/lib/types';
-import { cloudRecordings } from '@/services/recordingsService';
+import {
+  localRecordingsEnabled,
+  planLocalTimer,
+  recordingBackend,
+  type LocalPlan,
+} from '@/services/recordingsService';
 import {
   TA,
   typeHas,
   typesForSingleEvent,
+  type RecordingSource,
+  type TimerDraft,
   type TimerItem,
   type TimerTypeInfo,
 } from '@/lib/recordings';
@@ -28,11 +35,33 @@ const clamp = (v: string, min: number, max: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
 };
 
-/** "Record this EPG event": picks the provider's timer type and creates the timer. */
+const TARGET_KEY = 'ultimate.recording.target';
+
+/** Where to record when both are possible: last choice, otherwise local (ultimate-recording). */
+function preferredTarget(localOn: boolean): RecordingSource {
+  if (!localOn) return 'cloud';
+  try {
+    return localStorage.getItem(TARGET_KEY) === 'cloud' ? 'cloud' : 'local';
+  } catch {
+    return 'local';
+  }
+}
+
+const fmtTime = (d: Date, timezone: string) =>
+  d.toLocaleString('de-DE', { timeZone: timezone, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** "Record this EPG event": the provider's cloud (timer types of the provider) or the local service (auto/catchup/live). */
 export function TimerDialog({ channel, program, timer, timezone, onClose, onSaved }: Props) {
   const { showToast } = useToast();
   const open = !!channel && !!program;
   const provider = channel?.provider ?? '';
+  const localOn = useMemo(() => localRecordingsEnabled(), []);
+  const [chosen, setChosen] = useState<RecordingSource>(() => preferredTarget(localOn));
+  // Editing an existing timer keeps its source; a new one follows the choice.
+  const target: RecordingSource = timer ? timer.source : chosen;
+  const backend = recordingBackend(target);
+  const [plan, setPlan] = useState<LocalPlan | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
   const [types, setTypes] = useState<TimerTypeInfo[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<number | null>(null);
@@ -50,14 +79,14 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
     setTypeId(null);
     if (!open || !provider) return;
     const c = new AbortController();
-    cloudRecordings
+    backend
       .timerTypes(provider, { signal: c.signal })
-      .then((all) => setTypes(typesForSingleEvent(all, !!program?.epg_event_id)))
+      .then((all) => setTypes(target === 'local' ? all : typesForSingleEvent(all, !!program?.epg_event_id)))
       .catch((e) => {
         if ((e as any)?.name !== 'AbortError') setLoadError((e as Error).message);
       });
     return () => c.abort();
-  }, [open, provider, program]);
+  }, [open, provider, program, backend, target]);
 
   const type = useMemo(
     () => types?.find((t) => t.id === typeId) ?? types?.[0] ?? null,
@@ -72,6 +101,47 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
     setMarginStart(0);
     setMarginEnd(0);
   }, [type]);
+
+  const makeDraft = (): TimerDraft | null =>
+    !channel || !program || !type
+      ? null
+      : {
+          type,
+          title: program.title,
+          channelId: channel.id,
+          channelName: channel.display_name,
+          start: new Date(program.start_time),
+          end: new Date(program.end_time),
+          epgEventId: program.epg_event_id,
+          epgUid: program.ultimate_epg_id,
+          marginStart,
+          marginEnd,
+          priority,
+          lifetime,
+          catchupEnabled: channel.catchup ? channel.catchup.enabled !== false : undefined,
+        };
+
+  // Local target: ask the service what it would do (mode, reason, times) before anything is created.
+  useEffect(() => {
+    setPlan(null);
+    setPlanError(null);
+    if (!open || target !== 'local' || !type || !provider) return;
+    const draft = makeDraft();
+    if (!draft) return;
+    const c = new AbortController();
+    const t = setTimeout(() => {
+      planLocalTimer(provider, draft, { signal: c.signal })
+        .then((p) => !c.signal.aborted && setPlan(p))
+        .catch((e) => {
+          if ((e as any)?.name !== 'AbortError') setPlanError((e as Error).message);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(t);
+      c.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, target, type, provider, marginStart, marginEnd, program, channel]);
 
   const when = useMemo(() => {
     if (!program) return '';
@@ -88,22 +158,17 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
     setSaving(true);
     setSaveError(null);
     try {
-      const draft = {
-        type,
-        title: program.title,
-        channelId: channel.id,
-        channelName: channel.display_name,
-        start: new Date(program.start_time),
-        end: new Date(program.end_time),
-        epgEventId: program.epg_event_id,
-        epgUid: program.ultimate_epg_id,
-        marginStart,
-        marginEnd,
-        priority,
-        lifetime,
-      };
-      if (timer) await cloudRecordings.updateTimer(timer, draft);
-      else await cloudRecordings.createTimer(provider, draft);
+      const draft = makeDraft();
+      if (!draft) return;
+      if (timer) await backend.updateTimer(timer, draft);
+      else await backend.createTimer(provider, draft);
+      if (!timer && localOn) {
+        try {
+          localStorage.setItem(TARGET_KEY, target);
+        } catch {
+          /* private mode: the choice is just not remembered */
+        }
+      }
       showToast(`Timer für „${program.title}“ ${timer ? 'aktualisiert' : 'angelegt'}`, 'success');
       onSaved?.();
       onClose();
@@ -152,6 +217,18 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
                 </p>
               )}
 
+              {localOn && !timer && (
+                <div className="timer-fields">
+                  <label>
+                    Aufnehmen bei
+                    <select className="vod-select" value={chosen} onChange={(e) => setChosen(e.target.value as RecordingSource)}>
+                      <option value="local">Lokal (ultimate-recording)</option>
+                      <option value="cloud">Provider-Cloud</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+
               {type && (
                 <div className="timer-fields">
                   {types!.length > 1 && (
@@ -192,6 +269,9 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
                         />
                       </label>
                     </div>
+                  )}
+                  {target === 'local' && typeHas(type, TA.SUPPORTS_PADDING) && (
+                    <p className="muted">Vor- und Nachlauf gelten nur, wenn live aufgenommen wird.</p>
                   )}
 
                   {typeHas(type, TA.SUPPORTS_PRIORITIES) && (
@@ -242,10 +322,19 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
                 </div>
               )}
 
+              {target === 'local' && plan && (
+                <p className="muted">
+                  {plan.reason}
+                  {plan.mode === 'live'
+                    ? ` · Aufnahme ab ${fmtTime(plan.readyAt, timezone)}`
+                    : ` · startet nach ${fmtTime(plan.readyAt, timezone)}`}
+                </p>
+              )}
+              {target === 'local' && planError && <p className="vod-error">{planError}</p>}
               {saveError && <p className="vod-error">{saveError}</p>}
 
               <div className="modal-actions">
-                <button className="btn-play" onClick={submit} disabled={!type || saving}>
+                <button className="btn-play" onClick={submit} disabled={!type || saving || (target === 'local' && !!planError)}>
                   {saving ? 'Wird gespeichert…' : timer ? '✎ Update Timer' : '⏺ Timer anlegen'}
                 </button>
                 <button className="btn-reminder" onClick={onClose} disabled={saving}>

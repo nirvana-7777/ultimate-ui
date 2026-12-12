@@ -48,6 +48,9 @@ over `/app` – that hides the built SPA.
 | `WEBEPG_URL`, `WEBEPG_TIMEOUT` | WebEPG base URL (no `/api/v1`), timeout in s |
 | `ULTIMATE_BACKEND_URL`, `ULTIMATE_BACKEND_TIMEOUT` | internal Ultimate Backend URL (used by Flask) |
 | `ULTIMATE_BACKEND_PUBLIC_URL` | optional browser-reachable origin (needs CORS) used for in-browser playback; empty = `ULTIMATE_BACKEND_URL` is used (set this only if that URL is not reachable from the browser) |
+| `RECORDING_SERVICE_URL` | optional: [ultimate-recording](https://github.com/nirvana-7777/ultimate-recording) (local recordings/timers). Empty = off; the Recordings tab then has no "Lokal" source and the timer dialog offers only the provider cloud |
+| `RECORDING_SERVICE_PUBLIC_URL` | optional browser-reachable origin of that service (needs `UR_CORS_ORIGINS` for this UI); empty = `RECORDING_SERVICE_URL` is used. Recording files and downloads load from here |
+| `RECORDING_SERVICE_TIMEOUT` | seconds, default 20 |
 | `CATCHUP_MAX_HOURS`, `UI_THEME`, `UI_REFRESH_INTERVAL`, `UI_TIMEZONE` | see Config page |
 | `LOG_LEVEL` | `INFO` (default) |
 

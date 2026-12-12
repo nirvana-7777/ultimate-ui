@@ -44,6 +44,7 @@ from werkzeug.exceptions import HTTPException
 from . import __version__
 from .api_client import (
     UltimateBackendClient,
+    RecordingServiceClient,
     UpstreamError,
     VodCrawlerClient,
     WebEPGClient,
@@ -66,6 +67,7 @@ _clients_lock = threading.Lock()
 _webepg_client: Optional[WebEPGClient] = None
 _ultimate_backend_client: Optional[UltimateBackendClient] = None
 _vod_crawler_client: Optional[VodCrawlerClient] = None
+_recording_service_client: Optional[RecordingServiceClient] = None
 
 
 def _get_config_value(key, default):
@@ -100,6 +102,18 @@ def get_ultimate_backend_client() -> UltimateBackendClient:
         return _ultimate_backend_client
 
 
+def get_recording_service_client() -> RecordingServiceClient:
+    """Get or create the ultimate-recording client (url must be configured)."""
+    global _recording_service_client
+    with _clients_lock:
+        if _recording_service_client is None:
+            _recording_service_client = RecordingServiceClient(
+                base_url=_get_config_value("recording_service.url", ""),
+                timeout=_get_config_value("recording_service.timeout", 20),
+            )
+        return _recording_service_client
+
+
 def get_vod_crawler_client() -> VodCrawlerClient:
     """Get or create VOD crawler client with lazy initialization."""
     global _vod_crawler_client
@@ -115,10 +129,12 @@ def get_vod_crawler_client() -> VodCrawlerClient:
 def update_clients():
     """Drop cached clients so the next request uses the new configuration."""
     global _webepg_client, _ultimate_backend_client, _vod_crawler_client
+    global _recording_service_client
     with _clients_lock:
         _webepg_client = None
         _ultimate_backend_client = None
         _vod_crawler_client = None
+        _recording_service_client = None
 
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
@@ -154,6 +170,7 @@ SPA_CONFIG_KEYS = {
     "webepg": ["url", "timeout"],
     "ultimate_backend": ["url", "public_url", "timeout"],
     "vod_crawler": ["url", "timeout"],
+    "recording_service": ["url", "public_url", "timeout"],
     "ui": ["theme", "refresh_interval", "timezone"],
     "player": [
         "default_size",
@@ -484,6 +501,15 @@ _CONFIG_FIELDS = {
         lambda v, f: _check_http_url(v, f, allow_empty=True),
     ),
     "ultimate_backend_timeout": ("ultimate_backend.timeout", _int_in(1, 120)),
+    "recording_service_url": (
+        "recording_service.url",
+        lambda v, f: _check_http_url(v, f, allow_empty=True),
+    ),
+    "recording_service_public_url": (
+        "recording_service.public_url",
+        lambda v, f: _check_http_url(v, f, allow_empty=True),
+    ),
+    "recording_service_timeout": ("recording_service.timeout", _int_in(1, 120)),
     "vod_crawler_url": ("vod_crawler.url", lambda v, f: _check_http_url(v, f)),
     "vod_crawler_timeout": ("vod_crawler.timeout", _int_in(1, 120)),
     "ui_theme": ("ui.theme", _choice("dark", "light", "auto")),
@@ -1050,8 +1076,23 @@ def api_delete_timer(provider, client_index):
     return "", 204
 
 
-# Local recordings (separate service, not built yet): the UI already talks to
-# this prefix, so wiring the service in later only changes this function.
+# Local recordings and timers: JSON goes through Flask to ultimate-recording, the
+# browser plays media (timeshift manifests, recording files) directly from the
+# service's public_url. Only these routes are forwarded (allow-list).
+_REC_ID = r"[A-Za-z0-9]{1,32}"
+_LOCAL_REC_ROUTES = [
+    ("GET", re.compile(r"^recordings$")),
+    ("GET", re.compile(rf"^recordings/{_REC_ID}$")),
+    ("DELETE", re.compile(rf"^recordings/{_REC_ID}$")),
+    ("GET", re.compile(r"^timers$")),
+    ("GET", re.compile(r"^timers/plan$")),
+    ("GET", re.compile(rf"^timers/{_REC_ID}$")),
+    ("POST", re.compile(r"^timers$")),
+    ("POST", re.compile(rf"^timers/{_REC_ID}/stop$")),
+    ("DELETE", re.compile(rf"^timers/{_REC_ID}$")),
+]
+
+
 @app.route(
     "/api/local-recordings",
     defaults={"subpath": ""},
@@ -1061,8 +1102,25 @@ def api_delete_timer(provider, client_index):
     "/api/local-recordings/<path:subpath>",
     methods=["GET", "POST", "PUT", "DELETE"],
 )
-def api_local_recordings_stub(subpath):
-    return _err("Lokale Recordings sind noch nicht verfügbar", 501)
+def api_local_recordings(subpath):
+    if not _get_config_value("recording_service.url", ""):
+        return _err(
+            "Lokale Aufnahmen sind nicht konfiguriert (RECORDING_SERVICE_URL)", 501
+        )
+    path = subpath.strip("/")
+    matching = [(m, rx) for m, rx in _LOCAL_REC_ROUTES if rx.match(path)]
+    if not matching:
+        return _err("Unbekannter Pfad", 404)
+    if not any(m == request.method for m, _ in matching):
+        return _err("Methode nicht erlaubt", 405)
+    body = request.get_json(silent=True) if request.method == "POST" else None
+    params = dict(request.args.items()) if request.method == "GET" else None
+    data = get_recording_service_client().call(
+        request.method, f"/{path}", params=params or None, json=body
+    )
+    if data is None:
+        return "", 204
+    return jsonify(data)
 
 
 # ---------------------------------------------------------------------------

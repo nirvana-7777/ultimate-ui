@@ -1,8 +1,12 @@
-import { api, getConfig } from '@/lib/api';
+import { api, getConfig, localRecordingsConfig } from '@/lib/api';
 import type { DrmInfo } from '@/lib/drm';
 import { resolveManifest } from '@/services/manifestService';
 import {
+  LOCAL_TIMER_TYPES,
+  buildLocalTimerBody,
   buildTimerBody,
+  normalizeLocalRecording,
+  normalizeLocalTimer,
   normalizeRecording,
   normalizeTimer,
   normalizeTimerType,
@@ -13,8 +17,8 @@ import {
   type TimerTypeInfo,
 } from '@/lib/recordings';
 
-/** Flip to true once the local recordings service exists and /api/local-recordings is wired. */
-export const LOCAL_RECORDINGS_ENABLED = false;
+/** True when RECORDING_SERVICE_URL is set (config.recording_service.url). */
+export const localRecordingsEnabled = (): boolean => localRecordingsConfig().enabled;
 
 export class NotAvailableError extends Error {
   constructor(what = 'Lokale Recordings sind noch nicht verfügbar') {
@@ -106,33 +110,92 @@ export const cloudRecordings: RecordingBackend = {
   },
 };
 
-/** Placeholder until the local service exists: every call says "not available". */
+const L = '/api/local-recordings';
+
+const requireLocal = () => {
+  const c = localRecordingsConfig();
+  if (!c.enabled) throw new NotAvailableError('Lokale Aufnahmen sind nicht konfiguriert (RECORDING_SERVICE_URL)');
+  return c;
+};
+
+/** What a timer with these settings would do at the service (no timer is created). */
+export interface LocalPlan {
+  mode: 'catchup' | 'live';
+  reason: string;
+  readyAt: Date;
+  deadline: Date;
+}
+
+export async function planLocalTimer(provider: string, draft: TimerDraft, opts?: Opts): Promise<LocalPlan> {
+  requireLocal();
+  const body = buildLocalTimerBody(provider, draft);
+  const qs = new URLSearchParams();
+  for (const k of ['provider', 'channel_id', 'start', 'end', 'mode', 'padding_start', 'padding_end', 'catchup_enabled']) {
+    if (body[k] !== undefined) qs.set(k, String(body[k]));
+  }
+  const p = await api.get<any>(`${L}/timers/plan?${qs}`, opts);
+  return {
+    mode: p.mode === 'live' ? 'live' : 'catchup',
+    reason: String(p.reason ?? ''),
+    readyAt: new Date(Number(p.ready_at) * 1000),
+    deadline: new Date(Number(p.deadline) * 1000),
+  };
+}
+
+/** ultimate-recording: JSON via Flask, files straight from its public URL. */
 export const localRecordings: RecordingBackend = {
   source: 'local',
   label: 'Lokal',
-  list: async () => {
-    throw new NotAvailableError();
+
+  async list(provider, opts) {
+    const { publicUrl } = requireLocal();
+    const data = await api.get<any>(`${L}/recordings`, opts);
+    return asList(data, 'recordings')
+      .filter((r) => String(r?.provider) === provider)
+      .map((r) => normalizeLocalRecording(r, publicUrl));
   },
-  remove: async () => {
-    throw new NotAvailableError();
+
+  async remove(item) {
+    requireLocal();
+    await api.delete(`${L}/recordings/${seg(item.id)}`);
   },
-  resolvePlayback: async () => {
-    throw new NotAvailableError();
+
+  async resolvePlayback(item) {
+    const { publicUrl } = requireLocal();
+    if (item.status !== 'COMPLETED') throw new Error('Die Aufnahme ist noch nicht fertig');
+    // Raw MPEG-TS: Android (ExoPlayer) and VLC/Kodi play it, browsers mostly do not (see downloadUrl).
+    return { url: `${publicUrl}/api/v1/recordings/${seg(item.id)}/file.ts`, drm: null };
   },
-  timerTypes: async () => {
-    throw new NotAvailableError();
+
+  async timerTypes() {
+    requireLocal();
+    return LOCAL_TIMER_TYPES;
   },
-  timers: async () => {
-    throw new NotAvailableError();
+
+  async timers(provider, includeInactive, opts) {
+    requireLocal();
+    const data = await api.get<any>(`${L}/${includeInactive ? 'recordings' : 'timers'}`, opts);
+    return asList(data, 'timers')
+      .filter((t) => String(t?.provider) === provider)
+      .map(normalizeLocalTimer);
   },
-  createTimer: async () => {
-    throw new NotAvailableError();
+
+  async createTimer(provider, draft) {
+    requireLocal();
+    await api.post(`${L}/timers`, buildLocalTimerBody(provider, draft));
   },
-  updateTimer: async () => {
-    throw new NotAvailableError();
+
+  /** The service has no edit: replace the timer (delete, then create). */
+  async updateTimer(timer, draft) {
+    await localRecordings.deleteTimer(timer, true);
+    await localRecordings.createTimer(timer.provider, draft);
   },
-  deleteTimer: async () => {
-    throw new NotAvailableError();
+
+  /** DELETE also aborts a running capture and removes its files. */
+  async deleteTimer(timer) {
+    requireLocal();
+    if (!timer.localId) throw new Error('Timer ohne ID');
+    await api.delete(`${L}/timers/${seg(timer.localId)}`);
   },
 };
 

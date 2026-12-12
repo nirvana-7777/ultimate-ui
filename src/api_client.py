@@ -70,6 +70,11 @@ def _upstream_message(resp: requests.Response) -> str:
         # The Ultimate Backend answers {"error": <short>, "message": <reason>}
         # (e.g. "Timer rejected by provider" + why): show both.
         err, reason = body.get("error"), body.get("message")
+        if isinstance(err, dict):
+            # ultimate-recording: {"error": {"code": ..., "message": ...}}
+            inner = err.get("message") or err.get("code")
+            if isinstance(inner, str) and inner.strip():
+                return inner.strip()[:200]
         if (
             isinstance(err, str)
             and isinstance(reason, str)
@@ -510,6 +515,22 @@ class UltimateBackendClient(_BaseClient):
             params=params or None,
             timeout=max(self.timeout, 30),
         )
+
+
+class RecordingServiceClient(_BaseClient):
+    """ultimate-recording (local recordings and timers). Only Flask talks to it for JSON."""
+
+    service_name = "Recording service"
+
+    def call(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Optional[Dict[str, Any]] = None,
+        json: Any = None,
+    ) -> Any:
+        return self._request(method, f"/api/v1{path}", params=params, json=json)
 
 
 class VodCrawlerClient(_BaseClient):

@@ -17,6 +17,7 @@ ALLOWED_CONFIG_SECTIONS = {
     "webepg",
     "ultimate_backend",
     "vod_crawler",
+    "recording_service",
     "ui",
     "player",
     "database",

@@ -12,6 +12,14 @@ ultimate_backend:
   public_url: ""
   timeout: 20
   url: http://json-ultimate:3000
+recording_service:
+  # OPTIONAL: ultimate-recording (local recordings and timers). Empty url = off, the
+  # "Lokal" source and the local target in the timer dialog then do not appear.
+  # Flask talks to `url` (JSON); the browser plays recording files directly from
+  # `public_url` (empty = `url`), which must list this UI in UR_CORS_ORIGINS.
+  public_url: ""
+  timeout: 20
+  url: ""
 vod_crawler:
   # VOD crawler service (FastAPI). Only the Flask side talks to it.
   timeout: 20

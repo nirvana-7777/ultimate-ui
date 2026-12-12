@@ -10,7 +10,7 @@ import { ChannelColumn } from '@/components/epg/ChannelColumn';
 import { TimelineColumn } from '@/components/epg/TimelineColumn';
 import { FloatingPlayer } from '@/components/epg/FloatingPlayer';
 import { useProviderTimers } from '@/hooks/useProviderTimers';
-import { cloudRecordings } from '@/services/recordingsService';
+import { recordingBackend } from '@/services/recordingsService';
 import { useToast } from '@/lib/toast';
 import { findTimerForProgram } from '@/lib/recordings';
 import { TimerDialog } from '@/components/recordings/TimerDialog';
@@ -67,7 +67,7 @@ export function EPGPage() {
       if (!window.confirm(ask)) return;
       setTimerBusy(true);
       try {
-        await cloudRecordings.deleteTimer(t, t.state === 'RECORDING');
+        await recordingBackend(t.source).deleteTimer(t, t.state === 'RECORDING');
         // Switch back to "Aufnehmen" immediately; a reload could still list the timer for a moment.
         removeLocalTimer(t.key);
         showToast(`Timer für „${p.title}“ gelöscht`, 'success');

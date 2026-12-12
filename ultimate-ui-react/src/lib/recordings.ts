@@ -29,6 +29,10 @@ export interface RecordingItem {
   playCount: number;
   lastPlayedPosition: number;
   sizeInBytes?: number;
+  /** local only: reason of a failed/partial recording */
+  note?: string;
+  /** local only: direct file URL (open in VLC/Kodi or download) */
+  downloadUrl?: string;
 }
 
 export interface TimerItem {
@@ -36,6 +40,8 @@ export interface TimerItem {
   source: RecordingSource;
   provider: string;
   clientIndex: number;
+  /** local only: id at ultimate-recording (clientIndex stays 0) */
+  localId?: string;
   title: string;
   state: string;
   channelName?: string;
@@ -77,6 +83,8 @@ export interface TimerTypeInfo {
   priorityDefault: number;
   lifetimeOptions: IntOption[];
   lifetimeDefault: number;
+  /** local only: mode at ultimate-recording */
+  mode?: 'auto' | 'catchup' | 'live';
 }
 
 export const typeHas = (t: TimerTypeInfo, bit: number) => (t.attributes & bit) !== 0;
@@ -244,6 +252,8 @@ export interface TimerDraft {
   marginEnd: number;
   priority: number;
   lifetime: number;
+  /** false when the EPG does not release the programme for catchup (local planning) */
+  catchupEnabled?: boolean;
 }
 
 /** snake_case body for POST /api/timers/<provider>. */
@@ -269,6 +279,104 @@ export function buildTimerBody(d: TimerDraft): Record<string, unknown> {
   }
   if (typeHas(d.type, TA.SUPPORTS_PRIORITIES)) body.priority = d.priority;
   if (typeHas(d.type, TA.SUPPORTS_LIFETIMES)) body.lifetime = d.lifetime;
+  return body;
+}
+
+// ---- ultimate-recording (local) ---------------------------------------------------------------
+
+const localType = (id: number, mode: 'auto' | 'catchup' | 'live', attributes: number, description: string): TimerTypeInfo => ({
+  id, mode, attributes, description, priorityOptions: [], priorityDefault: 0, lifetimeOptions: [], lifetimeDefault: 0,
+});
+
+/** The service decides on the stream; these are its modes, not provider timer types. */
+export const LOCAL_TIMER_TYPES: TimerTypeInfo[] = [
+  localType(1, 'auto', TA.IS_EPG_BASED | TA.SUPPORTS_PADDING, 'Automatisch (Catchup, sonst live)'),
+  localType(2, 'catchup', TA.IS_EPG_BASED, 'Catchup holen (nach der Sendung)'),
+  localType(3, 'live', TA.IS_EPG_BASED | TA.SUPPORTS_PADDING, 'Live aufnehmen'),
+];
+
+const LOCAL_RECORDING_STATUS: Record<string, RecordingStatus> = {
+  done: 'COMPLETED', failed: 'FAILED', scheduled: 'PENDING', waiting_catchup: 'PENDING',
+  downloading: 'RECORDING', recording: 'RECORDING', finalizing: 'RECORDING',
+};
+
+const LOCAL_TIMER_STATE: Record<string, string> = {
+  scheduled: 'SCHEDULED', waiting_catchup: 'SCHEDULED', downloading: 'RECORDING', recording: 'RECORDING',
+  finalizing: 'RECORDING', done: 'COMPLETED', failed: 'ERROR',
+};
+
+const epochDate = (v: unknown): Date | undefined => {
+  const n = num(v);
+  return n === undefined ? undefined : new Date(n * 1000);
+};
+
+export function normalizeLocalRecording(raw: any, publicUrl: string): RecordingItem {
+  const id = String(raw?.id ?? '');
+  const provider = String(raw?.provider ?? '');
+  const status = LOCAL_RECORDING_STATUS[String(raw?.status)] ?? 'PENDING';
+  const start = num(raw?.start);
+  const end = num(raw?.end);
+  return {
+    key: `local|${provider}|${id}`,
+    source: 'local',
+    provider,
+    id,
+    title: String(raw?.title ?? '') || 'Ohne Titel',
+    episodeName: raw?.mode === 'live' ? 'Live-Aufnahme' : raw?.mode === 'catchup' ? 'Catchup' : undefined,
+    recordedAt: epochDate(start),
+    durationSeconds: start !== undefined && end !== undefined ? Math.max(0, end - start) : undefined,
+    status,
+    playCount: 0,
+    lastPlayedPosition: 0,
+    sizeInBytes: num(raw?.size) || undefined,
+    note: str(raw?.reason),
+    downloadUrl: status === 'COMPLETED' && publicUrl ? `${publicUrl}/api/v1/recordings/${encodeURIComponent(id)}/file.ts` : undefined,
+  };
+}
+
+export function normalizeLocalTimer(raw: any): TimerItem {
+  const id = String(raw?.id ?? '');
+  const provider = String(raw?.provider ?? '');
+  return {
+    key: `local|${provider}|${id}`,
+    source: 'local',
+    provider,
+    clientIndex: 0,
+    localId: id,
+    title: String(raw?.title ?? '') || 'Ohne Titel',
+    state: LOCAL_TIMER_STATE[String(raw?.status)] ?? 'NEW',
+    start: epochDate(raw?.start),
+    end: epochDate(raw?.end),
+    weekdays: 0,
+    epgEventId: str(raw?.epg_event_id) ?? str(raw?.epg_id),
+    repeating: false,
+  };
+}
+
+/** Body for POST /api/local-recordings/timers (and the query of .../timers/plan). Times in epoch seconds. */
+export function buildLocalTimerBody(provider: string, d: TimerDraft): Record<string, unknown> {
+  const mode = d.type.mode ?? 'auto';
+  const body: Record<string, unknown> = {
+    provider,
+    channel_id: String(d.channelId),
+    start: Math.floor(d.start.getTime() / 1000),
+    end: Math.ceil(d.end.getTime() / 1000),
+    title: d.title,
+    mode,
+  };
+  const eventId = str(d.epgEventId);
+  if (eventId) {
+    body.epg_id = eventId; // simpli: the programme codename that catchup needs
+    body.epg_event_id = eventId;
+  }
+  const uid = str(d.epgUid);
+  if (uid) body.ultimate_epg_id = uid;
+  if (d.catchupEnabled !== undefined) body.catchup_enabled = d.catchupEnabled;
+  // Padding only exists for live captures (catchup is cut by the provider).
+  if (mode !== 'catchup' && typeHas(d.type, TA.SUPPORTS_PADDING)) {
+    body.padding_start = Math.max(0, Math.round(d.marginStart * 60));
+    body.padding_end = Math.max(0, Math.round(d.marginEnd * 60));
+  }
   return body;
 }
 

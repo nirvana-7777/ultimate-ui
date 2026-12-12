@@ -1,4 +1,21 @@
-# Unreleased - Timeshift and Restart (web)
+# Unreleased - Local recordings (web)
+
+- New optional service ultimate-recording: set `RECORDING_SERVICE_URL` (and `RECORDING_SERVICE_PUBLIC_URL` if the browser
+  cannot reach that URL) and the Recordings tab gets a "Lokal" source next to "Cloud". Flask forwards an allow-list of
+  routes under `/api/local-recordings/` (recordings, timers, `timers/plan`, `timers/<id>/stop`); a missing URL still
+  answers 501.
+- Timer dialog: when the service is configured, "Aufnehmen bei" chooses Lokal or Provider-Cloud (last choice is
+  remembered, local is the default). Local timers have the modes Automatisch (catchup, otherwise live), Catchup holen
+  and Live aufnehmen; Vor-/Nachlauf only applies to live. The dialog asks the service what it would do
+  (`timers/plan`) and shows mode, reason and time; rejections (protected stream, capture conflict, programme longer than
+  the catchup window) appear before saving and block the button. Editing a local timer replaces it (delete, then create).
+- EPG: programmes with a local timer are marked like cloud timers; deleting goes to the timer's own source.
+- Local recordings can be deleted and downloaded (MPEG-TS file, for VLC/Kodi). In-browser playback of the raw .ts file
+  works only where the browser can play MPEG-TS; Android plays it natively. Resume position and thumbnails do not exist
+  for local recordings. The Android TV client still plans cloud timers only.
+- Needs ultimate-recording with `UR_CORS_ORIGINS` set to this UI's origin and `UR_PUBLIC_URL` reachable from the browser.
+
+# Timeshift and Restart (web)
 
 - Live TV can be paused and rewound when the provider keeps a seekable window (Magenta2: 4 h). Plain live playback
   is unchanged; only when the viewer pauses (the player's own pause button) or uses the new bar under the video

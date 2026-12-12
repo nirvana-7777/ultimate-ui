@@ -21,6 +21,8 @@ services:
       # - ULTIMATE_BACKEND_URL=http://ultimate:7777
       # - ULTIMATE_BACKEND_PUBLIC_URL=
       # - VOD_CRAWLER_URL=http://vod-crawler:7888
+      # - RECORDING_SERVICE_URL=http://ultimate-recording:8100
+      # - RECORDING_SERVICE_PUBLIC_URL=
       # - UI_THEME=dark
       # - UI_REFRESH_INTERVAL=300
       # - LOG_LEVEL=INFO

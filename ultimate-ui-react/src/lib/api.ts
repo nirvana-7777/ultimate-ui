@@ -76,6 +76,8 @@ export interface BackendConfig {
   webepg: { url: string; timeout: number };
   ultimate_backend: { url: string; public_url: string; timeout: number };
   vod_crawler: { url: string; timeout: number };
+  /** ultimate-recording (local timeshift/recordings); empty url = feature off */
+  recording_service?: { url: string; public_url: string; timeout: number };
   ui: { theme: string; refresh_interval: number; timezone: string };
   player: {
     default_size: string;
@@ -94,10 +96,23 @@ export function getConfig(): BackendConfig {
       webepg: { url: '', timeout: 10 },
       ultimate_backend: { url: '', public_url: '', timeout: 10 },
       vod_crawler: { url: '', timeout: 20 },
+      recording_service: { url: '', public_url: '', timeout: 20 },
       ui: { theme: 'dark', refresh_interval: 300, timezone: 'Europe/Berlin' },
       player: { default_size: 'medium', default_bitrate: 'auto' },
       database: { retention_days: 7 },
       catchup: { max_hours: 168 },
     }
   );
+}
+
+/**
+ * ultimate-recording: JSON goes through Flask (/api/local-recordings), the browser plays media
+ * (recording files, timeshift manifests) directly from `publicUrl` - like the Ultimate Backend.
+ * That origin must list this UI in UR_CORS_ORIGINS.
+ */
+export function localRecordingsConfig(): { enabled: boolean; publicUrl: string } {
+  const c = getConfig().recording_service;
+  const url = (c?.url ?? '').trim();
+  const pub = (c?.public_url ?? '').trim() || url;
+  return { enabled: !!url, publicUrl: pub.replace(/\/+$/, '') };
 }
