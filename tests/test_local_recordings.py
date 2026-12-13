@@ -96,15 +96,49 @@ def test_stop_is_forwarded(client, configured, rec_client):
     assert rec_client.call.call_args.args == ("POST", "/timers/t1/stop")
 
 
+def test_timeshift_session_lifecycle_is_forwarded(client, configured, rec_client):
+    rec_client.call.return_value = {"session_id": "s1", "format": "hls"}
+    body = {"provider": "p", "channel_id": "c", "paused_at": 1.5, "client_id": "u1"}
+    r = client.post(
+        "/api/local-recordings/sessions",
+        data=json.dumps(body),
+        content_type="application/json",
+        headers=CSRF,
+    )
+    assert r.status_code == 200
+    rec_client.call.assert_called_with("POST", "/sessions", params=None, json=body)
+
+    r = client.put(
+        "/api/local-recordings/sessions/s1/heartbeat",
+        data=json.dumps({"client_id": "u1"}),
+        content_type="application/json",
+        headers=CSRF,
+    )
+    assert r.status_code == 200
+    rec_client.call.assert_called_with(
+        "PUT", "/sessions/s1/heartbeat", params=None, json={"client_id": "u1"}
+    )
+
+    rec_client.call.return_value = None
+    r = client.delete("/api/local-recordings/sessions/s1?client_id=u1", headers=CSRF)
+    assert r.status_code == 204
+    rec_client.call.assert_called_with(
+        "DELETE", "/sessions/s1", params={"client_id": "u1"}, json=None
+    )
+
+
 @pytest.mark.parametrize(
     "method,path,status",
     [
         ("GET", "health", 404),
-        ("GET", "sessions", 404),
         ("GET", "timers/a/b/c", 404),
         ("GET", "timers/../recordings", 404),
         ("GET", "recordings/" + "x" * 40, 404),
         ("PUT", "timers/abc", 405),
+        ("PUT", "sessions/abc", 405),
+        ("GET", "sessions/abc/heartbeat", 405),
+        ("GET", "sessions", 405),
+        ("GET", "sessions/a/b/c", 404),
         ("POST", "recordings", 405),
     ],
 )

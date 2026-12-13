@@ -13,6 +13,14 @@
 - Local recordings can be deleted and downloaded (MPEG-TS file, for VLC/Kodi). In-browser playback of the raw .ts file
   works only where the browser can play MPEG-TS; Android plays it natively. Resume position and thumbnails do not exist
   for local recordings. The Android TV client still plans cloud timers only.
+- Local timeshift (web): channels whose provider keeps no seekable window get pause and rewind from ultimate-recording
+  when the stream is unprotected (the provider's own window always wins). Plain live is unchanged; only when the
+  viewer pauses (or rewinds) does the UI start a session at the service, which mirrors the stream from that moment
+  on, and the player continues from the same wall-clock time on the service's manifest (HLS or DASH). Rewinding
+  reaches back to the pause (plus what the origin playlist still held), not further. "Live" returns to the origin's
+  stream and ends the session (it lingers for the service's grace period); closing the player or switching channel
+  ends it too. Nothing is buffered before the first pause. Not on Android (native player) and not for DRM streams.
+  Flask forwards `sessions` (create, status, heartbeat, leave) to the service.
 - Needs ultimate-recording with `UR_CORS_ORIGINS` set to this UI's origin and `UR_PUBLIC_URL` reachable from the browser.
 
 # Timeshift and Restart (web)

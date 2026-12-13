@@ -6,6 +6,9 @@ import { useToast } from '@/lib/toast';
 import { describeCatchupError, isRestartEligible } from '@/lib/catchup';
 import { apiUrl, isNative } from '@/lib/platform';
 import { downloadNative } from '@/lib/nativePlayer';
+import type { DrmInfo } from '@/lib/drm';
+import { createLocalTimeshift } from '@/services/localTimeshift';
+import { localRecordingsEnabled } from '@/services/recordingsService';
 
 /** Play / catchup / download actions plus the floating player state. */
 export function usePlayback(service: EPGService) {
@@ -32,16 +35,19 @@ export function usePlayback(service: EPGService) {
   );
 
   /**
-   * Timeshift handle for a live channel: only when the provider keeps a
-   * seekable window. The player asks for the stream lazily, so plain live
-   * playback never requests (or changes) anything.
+   * Timeshift handle for a live channel. The provider's own window always wins; without one,
+   * unprotected streams fall back to ultimate-recording (web player only), which starts buffering
+   * only when the viewer pauses. The player asks for the stream lazily, so plain live playback
+   * never requests (or changes) anything.
    */
   const timeshiftFor = useCallback(
-    async (channel: Channel): Promise<TimeshiftSource | null> => {
+    async (channel: Channel, drm: DrmInfo | null): Promise<TimeshiftSource | null> => {
       const windowSeconds = await service.getTimeshiftSeconds(channel);
-      return windowSeconds > 0
-        ? { windowSeconds, resolve: () => service.resolveTimeshiftStream(channel) }
-        : null;
+      if (windowSeconds > 0) {
+        return { windowSeconds, resolve: () => service.resolveTimeshiftStream(channel) };
+      }
+      if (!drm && !isNative() && localRecordingsEnabled()) return createLocalTimeshift(channel);
+      return null;
     },
     [service]
   );
@@ -55,7 +61,7 @@ export function usePlayback(service: EPGService) {
       }
       const { drm, ok } = await loadDrm(channel);
       if (!ok) return;
-      const timeshift = await timeshiftFor(channel);
+      const timeshift = await timeshiftFor(channel, drm);
       setPlayer({ url, title: channel.display_name, subtitle: 'Live Stream', drm, timeshift });
     },
     [service, showToast, loadDrm, timeshiftFor]
@@ -78,7 +84,7 @@ export function usePlayback(service: EPGService) {
       }
       const { drm, ok } = await loadDrm(channel);
       if (!ok) return;
-      const timeshift = isLiveStream ? await timeshiftFor(channel) : null;
+      const timeshift = isLiveStream ? await timeshiftFor(channel, drm) : null;
       setPlayer({ url, title: program.title, subtitle: program.subtitle, drm, timeshift });
     },
     [service, showToast, loadDrm, timeshiftFor]

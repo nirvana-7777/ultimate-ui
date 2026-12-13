@@ -1090,6 +1090,12 @@ _LOCAL_REC_ROUTES = [
     ("POST", re.compile(r"^timers$")),
     ("POST", re.compile(rf"^timers/{_REC_ID}/stop$")),
     ("DELETE", re.compile(rf"^timers/{_REC_ID}$")),
+    # Local timeshift (starts at the pause): session, heartbeat and leaving. The playlists and
+    # segments themselves are fetched by the browser from the service's public_url.
+    ("POST", re.compile(r"^sessions$")),
+    ("GET", re.compile(rf"^sessions/{_REC_ID}$")),
+    ("PUT", re.compile(rf"^sessions/{_REC_ID}/heartbeat$")),
+    ("DELETE", re.compile(rf"^sessions/{_REC_ID}$")),
 ]
 
 
@@ -1113,8 +1119,8 @@ def api_local_recordings(subpath):
         return _err("Unbekannter Pfad", 404)
     if not any(m == request.method for m, _ in matching):
         return _err("Methode nicht erlaubt", 405)
-    body = request.get_json(silent=True) if request.method == "POST" else None
-    params = dict(request.args.items()) if request.method == "GET" else None
+    body = request.get_json(silent=True) if request.method in ("POST", "PUT") else None
+    params = dict(request.args.items()) if request.method in ("GET", "DELETE") else None
     data = get_recording_service_client().call(
         request.method, f"/{path}", params=params or None, json=body
     )

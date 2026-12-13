@@ -32,6 +32,10 @@ export interface PlayerState {
 export interface TimeshiftSource {
   /** Seekable history the provider offers, in seconds. */
   windowSeconds: number;
+  /** 'provider' (default): the provider's DVR window; 'local': ultimate-recording's buffer that starts at the pause. */
+  origin?: 'provider' | 'local';
+  /** Called when the viewer returns to plain live or the player closes (ends a local session). */
+  release?: () => void;
   /**
    * The same channel as the provider's DVR-window stream, asked for only when
    * the viewer pauses or rewinds. null = not available.
@@ -123,7 +127,8 @@ export function FloatingPlayer({ state, onClose }: Props) {
       // it only when the viewer pauses or seeks back; if it cannot be resolved there is no timeshift.
       let timeshift = null;
       try {
-        timeshift = (await state.timeshift?.resolve()) ?? null;
+        // A local session would start buffering right away; native playback has no local timeshift.
+        timeshift = state.timeshift?.origin === 'local' ? null : ((await state.timeshift?.resolve()) ?? null);
       } catch {
         timeshift = null;
       }
@@ -402,6 +407,7 @@ export function FloatingPlayer({ state, onClose }: Props) {
         console.error('Timeshift switch failed', e);
         if (playerRef.current !== player) return;
         tsFailedRef.current = true; // never retry in a loop; plain live keeps working
+        state.timeshift?.release?.();
         toastRef.current(`Timeshift fehlgeschlagen: ${(e as Error).message}`, 'error');
         // Back to the stream we came from.
         drmRef.current = state.drm ?? null;
@@ -445,6 +451,14 @@ export function FloatingPlayer({ state, onClose }: Props) {
     return () => window.clearInterval(id);
   }, [native, tsMode, state]);
 
+  // A new stream or closing the player ends the local timeshift session (if any).
+  useEffect(
+    () => () => {
+      state?.timeshift?.release?.();
+    },
+    [state]
+  );
+
   const seekBy = (deltaSec: number) => {
     const video = videoRef.current;
     if (!video || tsBusy) return;
@@ -457,10 +471,33 @@ export function FloatingPlayer({ state, onClose }: Props) {
     if (video.paused) void video.play().catch(() => {});
   };
 
-  const goLive = () => {
+  const goLive = async () => {
     const video = videoRef.current;
     const player = playerRef.current;
     if (!video || !player || tsBusy || tsMode !== 'timeshift') return;
+    const ts = state?.timeshift;
+    if (ts?.origin === 'local' && state) {
+      // The local buffer trails the real live edge by a few seconds: go back to the origin's live stream
+      // (the local session lingers for its grace period, so pausing again right away is cheap).
+      switchingRef.current = true;
+      setTsBusy(true);
+      try {
+        drmRef.current = state.drm ?? null;
+        if (state.drm) player.configure({ drm: { servers: state.drm.servers } });
+        await player.load(state.url);
+        if (playerRef.current !== player) return;
+        setTsMode('live');
+        setLag(null);
+        ts.release?.();
+        await video.play().catch(() => {});
+      } catch (e) {
+        toastRef.current(`Zurück zu Live fehlgeschlagen: ${(e as Error).message}`, 'error');
+      } finally {
+        switchingRef.current = false;
+        setTsBusy(false);
+      }
+      return;
+    }
     if (typeof player.goToLive === 'function') player.goToLive();
     else {
       const range = seekRangeOf(player);
