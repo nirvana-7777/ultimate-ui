@@ -163,8 +163,9 @@ export const localRecordings: RecordingBackend = {
   async resolvePlayback(item) {
     const { publicUrl } = requireLocal();
     if (item.status !== 'COMPLETED') throw new Error('Die Aufnahme ist noch nicht fertig');
-    // Raw MPEG-TS: Android (ExoPlayer) and VLC/Kodi play it, browsers mostly do not (see downloadUrl).
-    return { url: `${publicUrl}/api/v1/recordings/${seg(item.id)}/file.ts`, drm: null };
+    // Byte-range HLS over the recording's .ts (built by ultimate-recording): seeks and plays in browsers
+    // and on Android. The raw file stays available as downloadUrl for VLC/Kodi.
+    return { url: `${publicUrl}/api/v1/recordings/${seg(item.id)}/index.m3u8`, drm: null };
   },
 
   async timerTypes() {

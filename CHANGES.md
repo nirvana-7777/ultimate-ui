@@ -10,8 +10,9 @@
   (`timers/plan`) and shows mode, reason and time; rejections (protected stream, capture conflict, programme longer than
   the catchup window) appear before saving and block the button. Editing a local timer replaces it (delete, then create).
 - EPG: programmes with a local timer are marked like cloud timers; deleting goes to the timer's own source.
-- Local recordings can be deleted and downloaded (MPEG-TS file, for VLC/Kodi). In-browser playback of the raw .ts file
-  works only where the browser can play MPEG-TS; Android plays it natively. Resume position and thumbnails do not exist
+- Local recordings can be deleted and downloaded (MPEG-TS file, for VLC/Kodi). They play and seek in the browser through
+  the service's byte-range HLS index (`index.m3u8`, needs ultimate-recording with the M5 index) - the raw .ts file is not
+  played directly any more. Resume position and thumbnails do not exist
   for local recordings. The Android TV client still plans cloud timers only.
 - Local timeshift (web): channels whose provider keeps no seekable window get pause and rewind from ultimate-recording
   when the stream is unprotected (the provider's own window always wins). Plain live is unchanged; only when the

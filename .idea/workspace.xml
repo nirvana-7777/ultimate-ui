@@ -4,7 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="timeshift tv restart" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="local timeshift">
+      <change beforePath="$PROJECT_DIR$/CHANGES.md" beforeDir="false" afterPath="$PROJECT_DIR$/CHANGES.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/services/recordingsService.ts" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/services/recordingsService.ts" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,46 +81,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00216" summary="add android">
-      <option name="closed" value="true" />
-      <created>1795975898231</created>
-      <option name="number" value="00216" />
-      <option name="presentableId" value="LOCAL-00216" />
-      <option name="project" value="LOCAL" />
-      <updated>1795975898231</updated>
-    </task>
-    <task id="LOCAL-00217" summary="add android exoplayer">
-      <option name="closed" value="true" />
-      <created>1795977366937</created>
-      <option name="number" value="00217" />
-      <option name="presentableId" value="LOCAL-00217" />
-      <option name="project" value="LOCAL" />
-      <updated>1795977366938</updated>
-    </task>
-    <task id="LOCAL-00218" summary="add android exoplayer">
-      <option name="closed" value="true" />
-      <created>1795979293701</created>
-      <option name="number" value="00218" />
-      <option name="presentableId" value="LOCAL-00218" />
-      <option name="project" value="LOCAL" />
-      <updated>1795979293701</updated>
-    </task>
-    <task id="LOCAL-00219" summary="add androidtv">
-      <option name="closed" value="true" />
-      <created>1796029710526</created>
-      <option name="number" value="00219" />
-      <option name="presentableId" value="LOCAL-00219" />
-      <option name="project" value="LOCAL" />
-      <updated>1796029710526</updated>
-    </task>
-    <task id="LOCAL-00220" summary="increase size limit">
-      <option name="closed" value="true" />
-      <created>1796030526468</created>
-      <option name="number" value="00220" />
-      <option name="presentableId" value="LOCAL-00220" />
-      <option name="project" value="LOCAL" />
-      <updated>1796030526468</updated>
     </task>
     <task id="LOCAL-00221" summary="increase size limit">
       <option name="closed" value="true" />
@@ -471,15 +434,53 @@
       <option name="project" value="LOCAL" />
       <updated>1796889499119</updated>
     </task>
-    <option name="localTasksCounter" value="265" />
+    <task id="LOCAL-00265" summary="local recordings">
+      <option name="closed" value="true" />
+      <created>1797099412315</created>
+      <option name="number" value="00265" />
+      <option name="presentableId" value="LOCAL-00265" />
+      <option name="project" value="LOCAL" />
+      <updated>1797099412315</updated>
+    </task>
+    <task id="LOCAL-00266" summary="local recordings">
+      <option name="closed" value="true" />
+      <created>1797099566496</created>
+      <option name="number" value="00266" />
+      <option name="presentableId" value="LOCAL-00266" />
+      <option name="project" value="LOCAL" />
+      <updated>1797099566497</updated>
+    </task>
+    <task id="LOCAL-00267" summary="local recordings">
+      <option name="closed" value="true" />
+      <created>1797099721564</created>
+      <option name="number" value="00267" />
+      <option name="presentableId" value="LOCAL-00267" />
+      <option name="project" value="LOCAL" />
+      <updated>1797099721564</updated>
+    </task>
+    <task id="LOCAL-00268" summary="local recordings">
+      <option name="closed" value="true" />
+      <created>1797099916510</created>
+      <option name="number" value="00268" />
+      <option name="presentableId" value="LOCAL-00268" />
+      <option name="project" value="LOCAL" />
+      <updated>1797099916510</updated>
+    </task>
+    <task id="LOCAL-00269" summary="local timeshift">
+      <option name="closed" value="true" />
+      <created>1797162702494</created>
+      <option name="number" value="00269" />
+      <option name="presentableId" value="LOCAL-00269" />
+      <option name="project" value="LOCAL" />
+      <updated>1797162702495</updated>
+    </task>
+    <option name="localTasksCounter" value="270" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="fixes bar" />
-    <MESSAGE value="cache channels" />
     <MESSAGE value="add main menu" />
     <MESSAGE value="add person row to TV" />
     <MESSAGE value="hero fade" />
@@ -503,6 +504,8 @@
     <MESSAGE value="timeshift androidtv" />
     <MESSAGE value="timeshift restart" />
     <MESSAGE value="timeshift tv restart" />
-    <option name="LAST_COMMIT_MESSAGE" value="timeshift tv restart" />
+    <MESSAGE value="local recordings" />
+    <MESSAGE value="local timeshift" />
+    <option name="LAST_COMMIT_MESSAGE" value="local timeshift" />
   </component>
 </project>
