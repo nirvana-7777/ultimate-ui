@@ -6,7 +6,7 @@ import type { RecordingItem } from '@/lib/recordings';
 import type { EventItem } from '@/lib/events';
 import { resolveEventPlayback } from '@/services/eventsService';
 import { episodeTag, resolveVodPlayback, type VodVideo } from './vod';
-import { cloudRecordings } from '@/services/recordingsService';
+import { recordingBackend } from '@/services/recordingsService';
 import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
@@ -602,7 +602,7 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
         if (id === reqId.current) setState((s) => ({ channel: s.channel, catchup: null, recording: item, status: 'error', error }));
       };
       try {
-        const target = await cloudRecordings.resolvePlayback(item);
+        const target = await recordingBackend(item.source).resolvePlayback(item);
         if (id !== reqId.current) return;
         await backend.play({
           url: target.url,

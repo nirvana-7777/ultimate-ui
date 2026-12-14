@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useRecordings } from '@/hooks/useRecordings';
+import { localRecordingsEnabled } from '@/services/recordingsService';
 import { RECORDING_STATUS_LABEL, formatSize, type RecordingItem } from '@/lib/recordings';
 import { formatDuration } from '@/lib/vod';
 import { clamp } from '../format';
@@ -35,7 +36,20 @@ interface Props {
  * Left goes back to the groups and from there to the main menu.
  */
 export function RecordingsPanel({ providers, onPlay, onMainMenu, onClose }: Props) {
-  const rec = useRecordings('cloud', null, providers, true);
+  const localOn = useMemo(() => localRecordingsEnabled(), []);
+  const cloud = useRecordings('cloud', null, providers, true);
+  const local = useRecordings('local', null, providers, localOn);
+  // Cloud and local recordings in one list, newest first; an error only matters when nothing could be listed.
+  const rec = useMemo(() => {
+    const items = [...cloud.items, ...(localOn ? local.items : [])].sort(
+      (a, b) => (b.recordedAt?.getTime() ?? 0) - (a.recordedAt?.getTime() ?? 0)
+    );
+    return {
+      items,
+      loading: cloud.loading || (localOn && local.loading),
+      error: items.length ? null : cloud.error ?? (localOn ? local.error : null),
+    };
+  }, [cloud.items, cloud.loading, cloud.error, local.items, local.loading, local.error, localOn]);
   const [gIdx, setGIdx] = useState(0);
   const [rIdx, setRIdx] = useState(0);
   const [inList, setInList] = useState(false);
@@ -128,7 +142,7 @@ export function RecordingsPanel({ providers, onPlay, onMainMenu, onClose }: Prop
                 {r.title}
                 {r.playCount > 0 && <span className="tv-row__seen">✓</span>}
               </div>
-              <div className="tv-row__now">{[episodeTag(r) ?? r.episodeName, whenText(r.recordedAt)].filter(Boolean).join(' · ')}</div>
+              <div className="tv-row__now">{[episodeTag(r) ?? r.episodeName, whenText(r.recordedAt), r.source === 'local' ? 'Lokal' : undefined].filter(Boolean).join(' · ')}</div>
             </div>
           </div>
         ))}

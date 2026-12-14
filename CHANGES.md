@@ -1,4 +1,4 @@
-# Unreleased - Local recordings (web)
+# Unreleased - Local recordings (web, Android TV)
 
 - New optional service ultimate-recording: set `RECORDING_SERVICE_URL` (and `RECORDING_SERVICE_PUBLIC_URL` if the browser
   cannot reach that URL) and the Recordings tab gets a "Lokal" source next to "Cloud". Flask forwards an allow-list of
@@ -13,7 +13,15 @@
 - Local recordings can be deleted and downloaded (MPEG-TS file, for VLC/Kodi). They play and seek in the browser through
   the service's byte-range HLS index (`index.m3u8`, needs ultimate-recording with the M5 index) - the raw .ts file is not
   played directly any more. Resume position and thumbnails do not exist
-  for local recordings. The Android TV client still plans cloud timers only.
+  for local recordings.
+- Android TV: with `RECORDING_SERVICE_URL` set, "Aufnehmen" on a programme plans a local timer first (mode Automatisch: catchup,
+  otherwise live, with 2 min before and 5 min after for live captures); if the service refuses it (protected stream,
+  capture conflict, programme longer than the catchup window) the provider's cloud timer is tried, and only if that is not
+  possible either does the local reason appear in the notice. The notice says "lokal geplant" when it went to the service.
+  The recordings list shows cloud and local recordings together (local ones are tagged "Lokal") and plays both; local
+  recordings play from the service's byte-range index, so `RECORDING_SERVICE_PUBLIC_URL` must be an address the TV can
+  reach. Local timeshift is not available on Android yet: the native player asks for its timeshift stream up front, which
+  would start a buffering session at every channel change.
 - Local timeshift (web): channels whose provider keeps no seekable window get pause and rewind from ultimate-recording
   when the stream is unprotected (the provider's own window always wins). Plain live is unchanged; only when the
   viewer pauses (or rewinds) does the UI start a session at the service, which mirrors the stream from that moment
