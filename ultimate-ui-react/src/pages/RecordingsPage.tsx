@@ -124,6 +124,8 @@ export function RecordingsPage() {
             start_time: timer.start.toISOString(),
             end_time: timer.end.toISOString(),
             epg_event_id: timer.epgEventId,
+            // The service replaces the timer on update: keep the picture it already has.
+            image_url: item.thumbnail,
           },
         });
       } catch (e) {

@@ -254,6 +254,8 @@ export interface TimerDraft {
   lifetime: number;
   /** false when the EPG does not release the programme for catchup (local planning) */
   catchupEnabled?: boolean;
+  /** Programme image (http/https URL); local recordings store it so lists can show a picture. */
+  thumbnail?: string;
 }
 
 /** snake_case body for POST /api/timers/<provider>. */
@@ -322,6 +324,7 @@ export function normalizeLocalRecording(raw: any, publicUrl: string): RecordingI
     provider,
     id,
     title: String(raw?.title ?? '') || 'Ohne Titel',
+    thumbnail: str(raw?.thumbnail),
     episodeName: raw?.mode === 'live' ? 'Live-Aufnahme' : raw?.mode === 'catchup' ? 'Catchup' : undefined,
     recordedAt: epochDate(start),
     durationSeconds: start !== undefined && end !== undefined ? Math.max(0, end - start) : undefined,
@@ -372,6 +375,7 @@ export function buildLocalTimerBody(provider: string, d: TimerDraft): Record<str
   const uid = str(d.epgUid);
   if (uid) body.ultimate_epg_id = uid;
   if (d.catchupEnabled !== undefined) body.catchup_enabled = d.catchupEnabled;
+  if (d.thumbnail && /^https?:\/\//i.test(d.thumbnail)) body.thumbnail = d.thumbnail;
   // Padding only exists for live captures (catchup is cut by the provider).
   if (mode !== 'catchup' && typeHas(d.type, TA.SUPPORTS_PADDING)) {
     body.padding_start = Math.max(0, Math.round(d.marginStart * 60));

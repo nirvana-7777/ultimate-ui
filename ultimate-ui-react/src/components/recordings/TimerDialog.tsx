@@ -119,6 +119,7 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
           priority,
           lifetime,
           catchupEnabled: channel.catchup ? channel.catchup.enabled !== false : undefined,
+          thumbnail: program.image_url || program.icon_url || program.thumbnail_url || undefined,
         };
 
   // Local target: ask the service what it would do (mode, reason, times) before anything is created.
