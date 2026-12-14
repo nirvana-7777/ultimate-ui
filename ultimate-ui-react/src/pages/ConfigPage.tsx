@@ -63,6 +63,9 @@ export function ConfigPage() {
       ultimate_backend_timeout: config.ultimate_backend.timeout,
       vod_crawler_url: config.vod_crawler?.url ?? '',
       vod_crawler_timeout: config.vod_crawler?.timeout ?? 20,
+      recording_service_url: config.recording_service?.url ?? '',
+      recording_service_public_url: config.recording_service?.public_url ?? '',
+      recording_service_timeout: config.recording_service?.timeout ?? 20,
     },
   });
 
@@ -109,6 +112,9 @@ export function ConfigPage() {
         ultimate_backend_timeout: Number(b.ultimate_backend_timeout),
         vod_crawler_url: b.vod_crawler_url,
         vod_crawler_timeout: Number(b.vod_crawler_timeout),
+        recording_service_url: b.recording_service_url,
+        recording_service_public_url: b.recording_service_public_url,
+        recording_service_timeout: Number(b.recording_service_timeout),
         ui_theme: u.ui_theme,
         timezone: u.timezone,
         refresh_interval: Number(u.refresh_interval),
@@ -320,6 +326,43 @@ export function ConfigPage() {
                 <div className={`connection-status ${connClass(vodStatus.state)}`}>
                   <span className="status-dot" />
                   <span className="status-text">{vodStatus.text}</span>
+                </div>
+              </div>
+            </div>
+            <div className="form-group">
+              <h4>Aufnahme-Service (ultimate-recording)</h4>
+              <p className="config-subtitle">
+                Optional. Leere URL = lokale Aufnahmen deaktiviert (kein &bdquo;Lokal&ldquo;
+                in den Aufnahmen, Timer nur in der Provider-Cloud).
+              </p>
+              <div className="form-row">
+                <div className="form-col">
+                  <label>URL (intern, von Flask genutzt)</label>
+                  <input
+                    className="form-input"
+                    type="url"
+                    placeholder="http://ultimate-recording:8100"
+                    {...backendForm.register('recording_service_url')}
+                  />
+                </div>
+                <div className="form-col">
+                  <label>Timeout (Sekunden)</label>
+                  <input
+                    className="form-input"
+                    type="number"
+                    {...backendForm.register('recording_service_timeout')}
+                  />
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-col">
+                  <label>Öffentliche URL (vom Browser erreichbar)</label>
+                  <input
+                    className="form-input"
+                    type="url"
+                    placeholder="leer = URL wird verwendet"
+                    {...backendForm.register('recording_service_public_url')}
+                  />
                 </div>
               </div>
             </div>
