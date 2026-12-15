@@ -65,6 +65,8 @@
 .timer-summary { display: flex; flex-direction: column; gap: 2px; }
 .timer-fields { display: flex; flex-direction: column; gap: 12px; }
 .timer-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.timer-plan { min-height: 2.6em; }
+.timer-plan p { margin: 0; }
 .timer-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 @media (max-width: 640px) {

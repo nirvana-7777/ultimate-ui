@@ -35,6 +35,30 @@ const clamp = (v: string, min: number, max: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
 };
 
+/** Number field that lets you type freely ("0" then "10" gives 10, not 010) and normalises on blur. */
+function MinutesInput({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+  const [txt, setTxt] = useState(String(value));
+  useEffect(() => {
+    setTxt((t) => (Number(t || 0) === value ? t : String(value)));
+  }, [value]);
+  return (
+    <input
+      className="vod-select"
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      value={txt}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+        setTxt(digits);
+        onChange(clamp(digits || '0', 0, max));
+      }}
+      onBlur={() => setTxt(String(value))}
+    />
+  );
+}
+
 const TARGET_KEY = 'ultimate.recording.target';
 
 /** Where to record when both are possible: last choice, otherwise local (ultimate-recording). */
@@ -45,6 +69,17 @@ function preferredTarget(localOn: boolean): RecordingSource {
   } catch {
     return 'local';
   }
+}
+
+/** Absolute times only: the service's own wording counts minutes from "now", which reads oddly in a form. */
+function planText(plan: LocalPlan, end: Date, timezone: string): string {
+  const at = fmtTime(plan.readyAt, timezone);
+  if (plan.mode === 'live') {
+    const why = plan.reason.startsWith('Live, weil') ? plan.reason : 'Live';
+    return `${why} · Aufnahme ab ${at}`;
+  }
+  const delay = Math.max(0, Math.round((plan.readyAt.getTime() - end.getTime()) / 60_000));
+  return `Catchup · wird ab ${at} geholt (${delay} min nach Sendungsende)`;
 }
 
 const fmtTime = (d: Date, timezone: string) =>
@@ -81,7 +116,12 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
     const c = new AbortController();
     backend
       .timerTypes(provider, { signal: c.signal })
-      .then((all) => setTypes(target === 'local' ? all : typesForSingleEvent(all, !!program?.epg_event_id)))
+      .then((all) => {
+        const list = target === 'local' ? all : typesForSingleEvent(all, !!program?.epg_event_id);
+        setTypes(list);
+        const wanted = timer?.localMode && list.find((t) => t.mode === timer.localMode);
+        if (wanted) setTypeId(wanted.id);
+      })
       .catch((e) => {
         if ((e as any)?.name !== 'AbortError') setLoadError((e as Error).message);
       });
@@ -98,9 +138,10 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
     if (!type) return;
     setPriority(type.priorityDefault);
     setLifetime(type.lifetimeDefault);
-    setMarginStart(0);
-    setMarginEnd(0);
-  }, [type]);
+    setMarginStart(timer?.marginStart ?? 0);
+    setMarginEnd(timer?.marginEnd ?? 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, timer?.key]);
 
   const makeDraft = (): TimerDraft | null =>
     !channel || !program || !type
@@ -125,9 +166,11 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
 
   // Local target: ask the service what it would do (mode, reason, times) before anything is created.
   useEffect(() => {
-    setPlan(null);
     setPlanError(null);
-    if (!open || target !== 'local' || !type || !provider) return;
+    if (!open || target !== 'local' || !type || !provider) {
+      setPlan(null);
+      return;
+    }
     const draft = makeDraft();
     if (!draft) return;
     const c = new AbortController();
@@ -135,7 +178,10 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
       planLocalTimer(provider, draft, { signal: c.signal })
         .then((p) => !c.signal.aborted && setPlan(p))
         .catch((e) => {
-          if ((e as any)?.name !== 'AbortError') setPlanError((e as Error).message);
+          if ((e as any)?.name !== 'AbortError') {
+            setPlan(null);
+            setPlanError((e as Error).message);
+          }
         });
     }, 300);
     return () => {
@@ -250,25 +296,11 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
                     <div className="timer-pair">
                       <label>
                         Vorlauf (min)
-                        <input
-                          className="vod-select"
-                          type="number"
-                          min={0}
-                          max={240}
-                          value={marginStart}
-                          onChange={(e) => setMarginStart(clamp(e.target.value, 0, 240))}
-                        />
+                        <MinutesInput value={marginStart} max={240} onChange={setMarginStart} />
                       </label>
                       <label>
                         Nachlauf (min)
-                        <input
-                          className="vod-select"
-                          type="number"
-                          min={0}
-                          max={240}
-                          value={marginEnd}
-                          onChange={(e) => setMarginEnd(clamp(e.target.value, 0, 240))}
-                        />
+                        <MinutesInput value={marginEnd} max={240} onChange={setMarginEnd} />
                       </label>
                     </div>
                   )}
@@ -324,15 +356,16 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
                 </div>
               )}
 
-              {target === 'local' && plan && (
-                <p className="muted">
-                  {plan.reason}
-                  {plan.mode === 'live'
-                    ? ` · Aufnahme ab ${fmtTime(plan.readyAt, timezone)}`
-                    : ` · startet nach ${fmtTime(plan.readyAt, timezone)}`}
-                </p>
+              {target === 'local' && (
+                <div className="timer-plan" aria-live="polite">
+                  {plan ? (
+                    <p className="muted">{planText(plan, new Date(program.end_time), timezone)}</p>
+                  ) : planError ? null : (
+                    <p className="muted">Planung wird geprüft…</p>
+                  )}
+                  {planError && <p className="vod-error">{planError}</p>}
+                </div>
               )}
-              {target === 'local' && planError && <p className="vod-error">{planError}</p>}
               {saveError && <p className="vod-error">{saveError}</p>}
 
               <div className="modal-actions">

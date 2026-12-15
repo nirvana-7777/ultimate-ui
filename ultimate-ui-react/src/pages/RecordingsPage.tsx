@@ -110,22 +110,31 @@ export function RecordingsPage() {
           showToast(`Kein passender Timer für „${item.title}“ gefunden`, 'warning');
           return;
         }
+        const channelId = timer.channelId ?? (timer.channelUid !== undefined ? String(timer.channelUid) : '');
+        if (!channelId) {
+          showToast(`Dem Timer für „${item.title}“ fehlt die Kanal-ID – bitte im EPG ändern`, 'warning');
+          return;
+        }
         setEditTarget({
           timer,
           channel: {
-            id: timer.channelUid ?? '',
+            id: channelId,
             display_name: timer.channelName ?? item.channelName ?? '',
             name: timer.channelName ?? item.channelName ?? '',
             provider: item.provider,
+            // The plan at the service needs the channel's catchup window (not part of the timer list).
+            catchup: timer.catchupWindowS
+              ? { enabled: true, hours: timer.catchupWindowS / 3600 }
+              : undefined,
           },
           program: {
-            channel_id: timer.channelUid ?? '',
+            channel_id: channelId,
             title: timer.title,
             start_time: timer.start.toISOString(),
             end_time: timer.end.toISOString(),
             epg_event_id: timer.epgEventId,
             // The service replaces the timer on update: keep the picture it already has.
-            image_url: item.thumbnail,
+            image_url: timer.thumbnail ?? item.thumbnail,
           },
         });
       } catch (e) {

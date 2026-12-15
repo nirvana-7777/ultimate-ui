@@ -54,6 +54,16 @@ export interface TimerItem {
   /** Provider event id the timer was created for (create/update/delete are matched by it). */
   epgEventId?: string;
   repeating: boolean;
+  /** Channel id as the provider/EPG knows it (local timers carry it; needed to re-plan on update). */
+  channelId?: string;
+  /** Lead/trail time in minutes the timer was created with. */
+  marginStart?: number;
+  marginEnd?: number;
+  thumbnail?: string;
+  /** local only: mode the timer was created with */
+  localMode?: 'auto' | 'catchup' | 'live';
+  /** local only: catchup window of the channel in seconds (when the service reports it) */
+  catchupWindowS?: number;
 }
 
 export interface IntOption {
@@ -150,6 +160,8 @@ export function normalizeTimer(raw: any, provider: string, source: RecordingSour
     epgSearch: pick(raw, 'EpgSearchString', 'epg_search_string') || undefined,
     epgEventId: str(pick(raw, 'EpgEventId', 'epg_event_id')),
     repeating: weekdays > 0 || (attrs & TA.IS_REPEATING) !== 0,
+    marginStart: num(pick(raw, 'MarginStart', 'margin_start')),
+    marginEnd: num(pick(raw, 'MarginEnd', 'margin_end')),
   };
 }
 
@@ -355,6 +367,15 @@ export function normalizeLocalTimer(raw: any): TimerItem {
     weekdays: 0,
     epgEventId: str(raw?.epg_event_id) ?? str(raw?.epg_id),
     repeating: false,
+    channelId: str(raw?.channel_id),
+    channelName: undefined,
+    marginStart: num(raw?.padding_start) !== undefined ? Math.round(num(raw?.padding_start)! / 60) : undefined,
+    marginEnd: num(raw?.padding_end) !== undefined ? Math.round(num(raw?.padding_end)! / 60) : undefined,
+    thumbnail: str(raw?.thumbnail),
+    localMode: ['auto', 'catchup', 'live'].includes(String(raw?.requested_mode))
+      ? (raw.requested_mode as 'auto' | 'catchup' | 'live')
+      : undefined,
+    catchupWindowS: num(raw?.window_s),
   };
 }
 
