@@ -130,7 +130,7 @@ export async function planLocalTimer(provider: string, draft: TimerDraft, opts?:
   requireLocal();
   const body = buildLocalTimerBody(provider, draft);
   const qs = new URLSearchParams();
-  for (const k of ['provider', 'channel_id', 'start', 'end', 'mode', 'padding_start', 'padding_end', 'catchup_enabled']) {
+  for (const k of ['provider', 'channel_id', 'start', 'end', 'mode', 'padding_start', 'padding_end', 'catchup_enabled', 'catchup_window_s']) {
     if (body[k] !== undefined) qs.set(k, String(body[k]));
   }
   const p = await api.get<any>(`${L}/timers/plan?${qs}`, opts);

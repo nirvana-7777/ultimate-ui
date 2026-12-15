@@ -27,6 +27,7 @@ export async function scheduleRecording(channel: TvChannel, program: Program): P
     end: new Date(program.end_time),
     epgEventId: program.epg_event_id,
     epgUid: program.ultimate_epg_id,
+    catchupHours: channel.catchup?.hours || undefined, // the service must plan with the channel's real window
     priority: 0,
     lifetime: 0,
   };

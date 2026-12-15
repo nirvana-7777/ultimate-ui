@@ -4,10 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="local recording">
-      <change beforePath="$PROJECT_DIR$/config/config.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/config/config.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/pages/ConfigPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/pages/ConfigPage.tsx" afterDir="false" />
-    </list>
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add local recordings thumbnail" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -81,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00223" summary="fixes bar">
-      <option name="closed" value="true" />
-      <created>1796069020776</created>
-      <option name="number" value="00223" />
-      <option name="presentableId" value="LOCAL-00223" />
-      <option name="project" value="LOCAL" />
-      <updated>1796069020776</updated>
-    </task>
-    <task id="LOCAL-00224" summary="cache channels">
-      <option name="closed" value="true" />
-      <created>1796071159547</created>
-      <option name="number" value="00224" />
-      <option name="presentableId" value="LOCAL-00224" />
-      <option name="project" value="LOCAL" />
-      <updated>1796071159547</updated>
     </task>
     <task id="LOCAL-00225" summary="cache channels">
       <option name="closed" value="true" />
@@ -474,15 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797244312732</updated>
     </task>
-    <option name="localTasksCounter" value="272" />
+    <task id="LOCAL-00272" summary="config">
+      <option name="closed" value="true" />
+      <created>1797261471040</created>
+      <option name="number" value="00272" />
+      <option name="presentableId" value="LOCAL-00272" />
+      <option name="project" value="LOCAL" />
+      <updated>1797261471040</updated>
+    </task>
+    <task id="LOCAL-00273" summary="add local recordings thumbnail">
+      <option name="closed" value="true" />
+      <created>1797266054474</created>
+      <option name="number" value="00273" />
+      <option name="presentableId" value="LOCAL-00273" />
+      <option name="project" value="LOCAL" />
+      <updated>1797266054474</updated>
+    </task>
+    <option name="localTasksCounter" value="274" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="hero fade" />
-    <MESSAGE value="hero gradient" />
     <MESSAGE value="icons" />
     <MESSAGE value="add caches" />
     <MESSAGE value="epg details" />
@@ -506,6 +501,8 @@
     <MESSAGE value="local timeshift" />
     <MESSAGE value="local index" />
     <MESSAGE value="local recording" />
-    <option name="LAST_COMMIT_MESSAGE" value="local recording" />
+    <MESSAGE value="config" />
+    <MESSAGE value="add local recordings thumbnail" />
+    <option name="LAST_COMMIT_MESSAGE" value="add local recordings thumbnail" />
   </component>
 </project>

@@ -119,6 +119,7 @@ export function TimerDialog({ channel, program, timer, timezone, onClose, onSave
           priority,
           lifetime,
           catchupEnabled: channel.catchup ? channel.catchup.enabled !== false : undefined,
+          catchupHours: channel.catchup?.hours || undefined,
           thumbnail: program.image_url || program.icon_url || program.thumbnail_url || undefined,
         };
 

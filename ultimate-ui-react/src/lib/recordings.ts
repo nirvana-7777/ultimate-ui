@@ -254,6 +254,8 @@ export interface TimerDraft {
   lifetime: number;
   /** false when the EPG does not release the programme for catchup (local planning) */
   catchupEnabled?: boolean;
+  /** The channel's catchup window in hours (channel.catchup.hours); the service must not guess it */
+  catchupHours?: number;
   /** Programme image (http/https URL); local recordings store it so lists can show a picture. */
   thumbnail?: string;
 }
@@ -375,6 +377,7 @@ export function buildLocalTimerBody(provider: string, d: TimerDraft): Record<str
   const uid = str(d.epgUid);
   if (uid) body.ultimate_epg_id = uid;
   if (d.catchupEnabled !== undefined) body.catchup_enabled = d.catchupEnabled;
+  if (d.catchupHours && d.catchupHours > 0) body.catchup_window_s = Math.round(d.catchupHours * 3600);
   if (d.thumbnail && /^https?:\/\//i.test(d.thumbnail)) body.thumbnail = d.thumbnail;
   // Padding only exists for live captures (catchup is cut by the provider).
   if (mode !== 'catchup' && typeHas(d.type, TA.SUPPORTS_PADDING)) {
