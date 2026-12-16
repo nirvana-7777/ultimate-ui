@@ -22,7 +22,10 @@ def test_list_hides_upstream_error_texts(client, backend):
         "errors": {"magenta2": "http://internal-host failed"},
     }
     res = client.get("/api/bookmarks")
-    assert res.get_json() == {"bookmarks": [{"ContentId": "clip_1"}], "failed": ["magenta2"]}
+    assert res.get_json() == {
+        "bookmarks": [{"ContentId": "clip_1"}],
+        "failed": ["magenta2"],
+    }
 
 
 def test_save_forwards_vod_position(client, backend):
@@ -41,7 +44,12 @@ def test_save_forwards_vod_position(client, backend):
 
 @pytest.mark.parametrize(
     "body",
-    [{}, {"position_seconds": -2}, {"position_seconds": "5"}, {"position_seconds": 5, "duration_seconds": 0}],
+    [
+        {},
+        {"position_seconds": -2},
+        {"position_seconds": "5"},
+        {"position_seconds": 5, "duration_seconds": 0},
+    ],
 )
 def test_save_rejects_bad_bodies(client, backend, body):
     res = client.post("/api/bookmarks/rtlplus/clip_1", json=body, headers=CSRF)
