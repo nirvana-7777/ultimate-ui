@@ -9,13 +9,16 @@ import { lanePeople, textCredits } from '@/lib/people';
 import { availability, communityLabel, tierLabel, vodCredits, vodTechLabels } from '@/lib/vodMeta';
 import type { VodMeta } from '@/lib/vodMeta';
 import { AccessBadge } from './VodCard';
+import { ProgressLine } from './ProgressLine';
+import { clock, findBookmark, percentOf, useBookmarks } from '@/lib/bookmarks';
+import type { PlayVod } from '@/hooks/useVodPlayer';
 
 interface Props {
   item: VodItem | null;
   provider: string | null;
   includePriced: boolean;
   onClose: () => void;
-  onPlay: (url: string | undefined, title: string, subtitle?: string, drm?: { provider: string; id: string }) => void;
+  onPlay: PlayVod;
 }
 
 function PlayButton({
@@ -23,17 +26,19 @@ function PlayButton({
   onPlay,
   small,
   canResolveDrm,
+  label = '▶ Play',
 }: {
   target: { manifestUrl?: string; drm: boolean; dynamic: boolean };
   onPlay: () => void;
   small?: boolean;
+  label?: string;
   /** Provider and id are known, so a DRM stream can be fetched via /manifest + /manifest/url. */
   canResolveDrm: boolean;
 }) {
   if (playableUrl(target) || (target.drm && !target.dynamic && canResolveDrm)) {
     return (
       <button className={`btn-play ${small ? 'vod-btn-small' : ''}`} onClick={onPlay}>
-        ▶ Play
+        {label}
       </button>
     );
   }
@@ -55,6 +60,7 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
   const [epLoading, setEpLoading] = useState(false);
   const [epError, setEpError] = useState<string | null>(null);
   const [season, setSeason] = useState<number | null>(null);
+  useBookmarks(); // re-render when a position changes
   // Backend details (people, languages, availability ...) arrive after the modal is open.
   const [meta, setMeta] = useState<VodMeta | null>(null);
   const backendProvider = item?.providers[0] ?? provider;
@@ -184,18 +190,36 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                   {people.length > 0 && <PersonLane people={people} />}
                   {item.kind === 'movie' && (
                     <div className="modal-actions vod-actions">
-                      <PlayButton
-                        target={item}
-                        canResolveDrm={!!item.providers[0] && !!item.id}
-                        onPlay={() =>
+                      {(() => {
+                        const bm = findBookmark(item.providers, item.id);
+                        const provider = bm?.provider ?? item.providers[0];
+                        const start = (fromStart: boolean) =>
                           onPlay(
                             item.manifestUrl,
                             item.title,
                             item.year ? String(item.year) : undefined,
-                            item.drm ? { provider: item.providers[0], id: item.id } : undefined
-                          )
-                        }
-                      />
+                            item.drm ? { provider, id: item.id } : undefined,
+                            provider
+                              ? { provider, id: item.id, title: item.title, durationSeconds: item.durationSeconds, fromStart }
+                              : undefined
+                          );
+                        const canDrm = !!item.providers[0] && !!item.id;
+                        return (
+                          <>
+                            <PlayButton
+                              target={item}
+                              canResolveDrm={canDrm}
+                              label={bm ? `▶ Weiterschauen ab ${clock(bm.position)}` : undefined}
+                              onPlay={() => start(false)}
+                            />
+                            {bm && (playableUrl(item) || (item.drm && !item.dynamic && canDrm)) && (
+                              <button className="btn-reminder" onClick={() => start(true)}>
+                                Von vorn
+                              </button>
+                            )}
+                          </>
+                        );
+                      })()}
                       {trailer && (
                         <a className="btn-reminder" href={trailer} target="_blank" rel="noreferrer noopener">
                           Trailer ↗
@@ -240,6 +264,14 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                             <span className="vod-ep-body">
                               <span className="vod-ep-title">{e.title || `Episode ${e.episode}`}</span>
                               {e.plot && <span className="vod-ep-plot">{e.plot}</span>}
+                              {(() => {
+                                const pct = percentOf(findBookmark(e.provider || item.providers, e.id));
+                                return pct !== undefined ? (
+                                  <span className="vod-ep-progress">
+                                    <ProgressLine percent={pct} />
+                                  </span>
+                                ) : null;
+                              })()}
                             </span>
                             <span className="vod-ep-meta">{formatDuration(e.durationSeconds)}</span>
                             <AccessBadge access={e.access} price={e.price} />
@@ -252,7 +284,15 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                                   e.manifestUrl,
                                   `${item.title} · S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}`,
                                   e.title,
-                                  e.drm ? { provider: (e.provider || item.providers[0])!, id: e.id } : undefined
+                                  e.drm ? { provider: (e.provider || item.providers[0])!, id: e.id } : undefined,
+                                  e.provider || item.providers[0]
+                                    ? {
+                                        provider: (e.provider || item.providers[0])!,
+                                        id: e.id,
+                                        title: e.title || item.title,
+                                        durationSeconds: e.durationSeconds,
+                                      }
+                                    : undefined
                                 )
                               }
                             />

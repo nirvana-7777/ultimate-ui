@@ -1,6 +1,8 @@
 import { memo, useState } from 'react';
 import { accessInfo, formatDuration } from '@/lib/vod';
 import type { VodItem } from '@/lib/vod';
+import { useProgress } from '@/lib/bookmarks';
+import { ProgressLine } from './ProgressLine';
 
 export const AccessBadge = ({ access, price, tier }: { access?: string; price?: string; tier?: string }) => {
   const info = accessInfo(access);
@@ -24,6 +26,7 @@ export const VodCard = memo(function VodCard({
   const [broken, setBroken] = useState(false);
   // Landscape pictures (16:9 stills) are shown whole over a blurred copy instead of being cropped to a strip.
   const [landscape, setLandscape] = useState(false);
+  const progress = useProgress(item.providers, item.id);
   const sub = [
     item.year,
     item.kind === 'movie' ? formatDuration(item.durationSeconds) : item.seasons ? `${item.seasons} Staffeln` : 'Serie',
@@ -60,6 +63,7 @@ export const VodCard = memo(function VodCard({
         <span className="vod-poster-badges">
           <AccessBadge access={item.access} price={item.price} />
         </span>
+        <ProgressLine percent={progress} />
       </span>
       <span className="vod-card-title">{item.title}</span>
       <span className="vod-card-sub">{sub || '\u00a0'}</span>

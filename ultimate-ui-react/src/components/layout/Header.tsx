@@ -7,6 +7,7 @@ const TABS = [
   { to: '/', icon: '📋', label: 'EPG' },
   { to: '/events', icon: '🏟️', label: 'Events' },
   { to: '/vod', icon: '🎬', label: 'VOD' },
+  { to: '/bookmarks', icon: '🔖', label: 'Bookmarks' },
   { to: '/recordings', icon: '⏺️', label: 'Recordings' },
   { to: '/mapping', icon: '🔗', label: 'Mapping' },
   { to: '/monitoring', icon: '📊', label: 'Monitoring' },

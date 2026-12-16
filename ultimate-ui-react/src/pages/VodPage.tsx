@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { useVodMovies, useVodShows, useVodStatus } from '@/hooks/useVod';
 import { vodService } from '@/services/vodService';
-import { resolveManifest } from '@/services/manifestService';
+import { useVodPlayer } from '@/hooks/useVodPlayer';
 import { VodCard } from '@/components/vod/VodCard';
 import { VodDetailModal } from '@/components/vod/VodDetailModal';
 import { VodStatusBar } from '@/components/vod/VodStatusBar';
 import { ColumnState } from '@/components/epg/ColumnState';
-import { FloatingPlayer, type PlayerState } from '@/components/epg/FloatingPlayer';
+import { FloatingPlayer } from '@/components/epg/FloatingPlayer';
 import { useToast } from '@/lib/toast';
 import type { VodItem } from '@/lib/vod';
 
@@ -26,7 +26,7 @@ export function VodPage() {
   const [search, setSearch] = useState(urlQ);
   const [q, setQ] = useState(urlQ.trim());
   const [selected, setSelected] = useState<VodItem | null>(null);
-  const [player, setPlayer] = useState<PlayerState | null>(null);
+  const { player, play, close } = useVodPlayer();
   const [syncing, setSyncing] = useState(false);
   const [shown, setShown] = useState(SHOW_CHUNK);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -119,24 +119,6 @@ export function VodPage() {
       setSyncing(false);
     }
   };
-
-  const play = useCallback(
-    async (url: string | undefined, title: string, subtitle?: string, drm?: { provider: string; id: string }) => {
-      if (!drm) {
-        if (url) setPlayer({ url, title, subtitle, drm: null });
-        return;
-      }
-      // Encrypted: /manifest gives the license info, /manifest/url the unproxied stream.
-      try {
-        const r = await resolveManifest('vod', drm.provider, drm.id);
-        if (!r.url) throw new Error('Kein Stream für diesen Titel verfügbar');
-        setPlayer({ url: r.url, title, subtitle, drm: r.drm });
-      } catch (e) {
-        showToast((e as Error).message, 'error');
-      }
-    },
-    [showToast]
-  );
 
   return (
     <div className="vod-page">
@@ -249,7 +231,7 @@ export function VodPage() {
         onClose={() => setSelected(null)}
         onPlay={play}
       />
-      <FloatingPlayer state={player} onClose={() => setPlayer(null)} />
+      <FloatingPlayer state={player} onClose={close} />
     </div>
   );
 }

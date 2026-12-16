@@ -233,3 +233,66 @@
   color: var(--text-muted);
   font-size: 0.75rem;
 }
+
+/* Watched progress on pictures (.progress-line sits inside a positioned picture frame). */
+.progress-line {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.progress-line > span { display: block; height: 100%; border-radius: inherit; background: var(--accent-color); }
+
+/* Bookmarks */
+.bm-count { margin-left: 4px; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.bm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px 16px; }
+.bm-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 250px; }
+.bm-skeleton { aspect-ratio: 16 / 9; border-radius: var(--radius); }
+.bm-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-tertiary);
+  cursor: pointer;
+}
+.bm-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bm-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  color: #fff;
+  background: rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transition: opacity var(--duration-fast);
+}
+.bm-pic:hover .bm-play, .bm-pic:focus-visible .bm-play { opacity: 1; }
+.bm-pic:focus-visible { outline: 2px solid var(--accent-color); }
+.bm-actions { display: flex; gap: 12px; }
+.bm-actions button {
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--accent-color);
+  cursor: pointer;
+}
+.vod-ep-progress { position: relative; height: 4px; max-width: 220px; margin-top: 2px; }
+.vod-ep-progress .progress-line { inset: 0; box-shadow: none; background: var(--border-color); }
+
+@media (max-width: 768px) {
+  .bm-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 10px; }
+}

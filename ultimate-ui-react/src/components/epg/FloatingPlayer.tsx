@@ -4,6 +4,8 @@ import type { DrmInfo } from '@/lib/drm';
 import { useToast } from '@/lib/toast';
 import { isNative } from '@/lib/platform';
 import { playNative } from '@/lib/nativePlayer';
+import { trackProgress } from '@/lib/trackProgress';
+import type { BookmarkTarget } from '@/lib/bookmarks';
 import {
   START_AT_WINDOW_START_MS,
   clampToRange,
@@ -27,6 +29,8 @@ export interface PlayerState {
    * start. Players begin dynamic streams at the live edge, so start at the window start instead.
    */
   startAtWindowStart?: boolean;
+  /** VOD title: resume at the saved position and keep saving it (web player only). */
+  bookmark?: BookmarkTarget;
 }
 
 export interface TimeshiftSource {
@@ -184,6 +188,7 @@ export function FloatingPlayer({ state, onClose }: Props) {
     tsFailedRef.current = false;
     drmRef.current = state.drm ?? null;
     let cancelled = false;
+    const tracker = state.bookmark ? trackProgress(video, state.bookmark) : null;
 
     // Tear down the current instance. unload()/destroy() reject
     // asynchronously, so .catch — a try/catch around the call catches
@@ -219,7 +224,23 @@ export function FloatingPlayer({ state, onClose }: Props) {
       // Wait out any in-flight destroy from the previous play so the
       // video element is fully released before a new Player attaches.
       await destroyPromiseRef.current;
+      const resumeAt = tracker ? await tracker.startAt() : 0;
       if (cancelled) return;
+
+      // Native <video> paths: seek once the length is known, then start saving.
+      const setVideoSrc = () => {
+        video.src = state.url;
+        if (!tracker) return;
+        video.addEventListener(
+          'loadedmetadata',
+          () => {
+            if (cancelled) return;
+            if (resumeAt) video.currentTime = resumeAt;
+            tracker.start();
+          },
+          { once: true }
+        );
+      };
 
       if (shaka?.Player && isAdaptiveUrl(state.url)) {
         try {
@@ -258,7 +279,8 @@ export function FloatingPlayer({ state, onClose }: Props) {
             );
           }
           playerRef.current = player; // instance, not namespace
-          await player.load(state.url);
+          await player.load(state.url, resumeAt || undefined);
+          if (!cancelled) tracker?.start();
           if (state.startAtWindowStart && !cancelled) {
             const range = seekRangeOf(player);
             console.info('[restart] after load', {
@@ -332,14 +354,14 @@ export function FloatingPlayer({ state, onClose }: Props) {
           if (!cancelled) {
             // Shaka could not load it (unsupported browser, bad manifest):
             // fall back to native <video> — Safari still plays HLS.
-            video.src = state.url;
+            setVideoSrc();
             try {
               await video.play();
             } catch {}
           }
         }
       } else {
-        video.src = state.url;
+        setVideoSrc();
         try {
           await video.play();
         } catch {
@@ -352,6 +374,7 @@ export function FloatingPlayer({ state, onClose }: Props) {
 
     return () => {
       cancelled = true;
+      tracker?.stop(); // before the video is reset
       destroyPlayer();
       if (video.src) {
         video.removeAttribute('src');

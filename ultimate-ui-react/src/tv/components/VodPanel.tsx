@@ -18,6 +18,8 @@ import {
   type VodVideo,
 } from '../vod';
 import { availability, communityLabel, creditText, tierLabel, vodTechLabels } from '@/lib/vodMeta';
+import { useProgress } from '@/lib/bookmarks';
+import { ProgressLine } from '@/components/vod/ProgressLine';
 import { AutoScrollText } from './AutoScrollText';
 import { TvImage, imageSrc } from './TvImage';
 
@@ -538,6 +540,7 @@ function VodRow({ node, index, selected, near }: { node: VodNode; index: number;
 /** Large card: picture on the left, title, facts and description on the right. Videos and categories share it. */
 function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategoryNode; index: number; selected: boolean; near: boolean }) {
   const video = item.kind === 'item' ? item : null;
+  const progress = useProgress(item.provider, item.id);
   const tag = video ? episodeTag(video) : undefined;
   const duration = video ? durationLabel(video.durationSeconds) : undefined;
   const genres = video ? video.genres.slice(0, 3).join(' · ') : '';
@@ -554,6 +557,7 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
     <div className={`tv-vod-card ${selected ? 'is-selected' : ''} ${video?.seriesTitle ? 'has-eyebrow' : ''}`} data-idx={index}>
       <div className="tv-vod-card__pic">
         <Poster url={item.logo} title={item.name} near={near} folder={!video} />
+        {video && <ProgressLine percent={progress} />}
         {tag && <span className="tv-vod-card__chip tv-vod-card__chip--tag">{tag}</span>}
         {duration && <span className="tv-vod-card__chip tv-vod-card__chip--time">{duration}</span>}
         {!video && (

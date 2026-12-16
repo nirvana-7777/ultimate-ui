@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add local recordings thumbnail" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="timer dialog" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00225" summary="cache channels">
-      <option name="closed" value="true" />
-      <created>1796073125896</created>
-      <option name="number" value="00225" />
-      <option name="presentableId" value="LOCAL-00225" />
-      <option name="project" value="LOCAL" />
-      <updated>1796073125896</updated>
-    </task>
-    <task id="LOCAL-00226" summary="add main menu">
-      <option name="closed" value="true" />
-      <created>1796118172223</created>
-      <option name="number" value="00226" />
-      <option name="presentableId" value="LOCAL-00226" />
-      <option name="project" value="LOCAL" />
-      <updated>1796118172223</updated>
     </task>
     <task id="LOCAL-00227" summary="add main menu">
       <option name="closed" value="true" />
@@ -471,15 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797266054474</updated>
     </task>
-    <option name="localTasksCounter" value="274" />
+    <task id="LOCAL-00274" summary="catchuo window">
+      <option name="closed" value="true" />
+      <created>1797344113290</created>
+      <option name="number" value="00274" />
+      <option name="presentableId" value="LOCAL-00274" />
+      <option name="project" value="LOCAL" />
+      <updated>1797344113290</updated>
+    </task>
+    <task id="LOCAL-00275" summary="timer dialog">
+      <option name="closed" value="true" />
+      <created>1797361976938</created>
+      <option name="number" value="00275" />
+      <option name="presentableId" value="LOCAL-00275" />
+      <option name="project" value="LOCAL" />
+      <updated>1797361976938</updated>
+    </task>
+    <option name="localTasksCounter" value="276" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="icons" />
-    <MESSAGE value="add caches" />
     <MESSAGE value="epg details" />
     <MESSAGE value="fix tar" />
     <MESSAGE value="add preload" />
@@ -503,6 +501,8 @@
     <MESSAGE value="local recording" />
     <MESSAGE value="config" />
     <MESSAGE value="add local recordings thumbnail" />
-    <option name="LAST_COMMIT_MESSAGE" value="add local recordings thumbnail" />
+    <MESSAGE value="catchuo window" />
+    <MESSAGE value="timer dialog" />
+    <option name="LAST_COMMIT_MESSAGE" value="timer dialog" />
   </component>
 </project>

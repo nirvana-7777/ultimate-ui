@@ -1937,3 +1937,62 @@ html.tv-mode body {
   font-size: 1.3rem;
   line-height: 1.5;
 }
+
+/* ---------------------------- bookmarks and watched progress */
+
+.tv-vod-card__pic { position: relative; }
+.tv-vod-card__pic .progress-line,
+.tv-bm__pic .progress-line {
+  left: 0.8rem;
+  right: 0.8rem;
+  bottom: 0.7rem;
+  height: 0.55rem;
+  border-radius: 0.55rem;
+  z-index: 2;
+}
+.tv-root .progress-line > span { background: var(--tv-accent, var(--accent-color)); }
+/* The duration chip moves up so the bar does not cross it. */
+.tv-vod-card__pic:has(.progress-line) .tv-vod-card__chip--time { bottom: 1.9rem; }
+
+.tv-panel.tv-bookmarks {
+  width: 120rem;
+  flex-direction: column;
+  padding: 3rem 4rem;
+  box-sizing: border-box;
+  background: rgba(10, 12, 18, 0.95);
+}
+.tv-bookmarks__head { display: flex; align-items: center; gap: 3rem; margin-bottom: 2rem; }
+.tv-bookmarks__title { font-size: 2.8rem; font-weight: 700; }
+.tv-bookmarks__chips { display: flex; gap: 1rem; overflow: hidden; }
+.tv-bookmarks__chip { padding: 0.5rem 1.6rem; border-radius: 3rem; font-size: 1.6rem; background: rgba(255, 255, 255, 0.08); white-space: nowrap; }
+.tv-bookmarks__chip.is-active { background: rgba(255, 255, 255, 0.22); font-weight: 700; }
+.tv-bookmarks__chip.is-selected { background: var(--tv-accent-bg); outline: 0.25rem solid #fff; }
+.tv-bookmarks__note { margin-bottom: 1rem; font-size: 1.4rem; opacity: 0.7; }
+.tv-bookmarks__grid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 2rem;
+  padding: 0.5rem;
+  scroll-padding: 0.5rem;
+}
+.tv-bm { padding: 0.6rem; border-radius: 1.2rem; }
+.tv-bm.is-selected { background: var(--tv-accent-bg); }
+.tv-bm__pic {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 4rem;
+  font-weight: 700;
+}
+.tv-bm__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tv-bm__title { margin-top: 0.8rem; font-size: 1.7rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-bm__sub { font-size: 1.35rem; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

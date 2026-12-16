@@ -26,6 +26,11 @@ import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
 import { VodPanel, type VodNav } from './components/VodPanel';
 import { setVodShowPaid } from './vod';
+import { BookmarksPanel, type BookmarksNav } from './components/BookmarksPanel';
+import { ResumeDialog, type ResumeChoice } from './components/ResumeDialog';
+import { useTvBookmarks } from './useTvBookmarks';
+import { findBookmark, removeBookmark, type Bookmark } from '@/lib/bookmarks';
+import { parseVodMeta } from '@/lib/vodMeta';
 import { episodeTag, durationLabel, type VodVideo } from './vod';
 import type { RecordingItem } from '@/lib/recordings';
 import type { NativeTracks } from '@/lib/nativePlayer';
@@ -33,7 +38,7 @@ import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'settings' | 'number' | 'context';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'resume' | 'settings' | 'number' | 'context';
 
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
@@ -79,6 +84,11 @@ export default function TvApp() {
 
   /** Where the viewer is in the VOD tree: kept while a video plays, so Back returns to the same place. */
   const vodStore = useRef<VodNav | null>(null);
+  const bookmarksStore = useRef<BookmarksNav>({ provider: null, sel: 0 });
+  /** The list the current video was started from: Back returns there. */
+  const videoOrigin = useRef<'vod' | 'bookmarks'>('vod');
+  const [resume, setResume] = useState<{ item: VodVideo; position: number } | null>(null);
+  const fromStart = useRef(false);
 
   const bannerTimer = useRef<number>();
   const toastTimer = useRef<number>();
@@ -183,6 +193,7 @@ export default function TvApp() {
   }, [groups, groupId, channels]);
 
   const current = playback.state.channel;
+  useTvBookmarks(backend, playback.state, fromStart);
 
   /** Catchup, recording or event: everything that is not the live picture of a channel. */
   const nonLive = !!(
@@ -276,7 +287,7 @@ export default function TvApp() {
     const st = stateRef.current;
     if (st.channel) play(st.channel);
     // A video from the VOD tree returns to the tree, at the place it was started from.
-    if (st.vod) setLayer('vod');
+    if (st.vod) setLayer(videoOrigin.current);
   }, [play]);
 
   const seekBy = useCallback(
@@ -370,7 +381,7 @@ export default function TvApp() {
       playback.state.channel
     ) {
       void playback.playChannel(playback.state.channel);
-      if (playback.state.vod) setLayer('vod');
+      if (playback.state.vod) setLayer(videoOrigin.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback.state.status]);
@@ -411,7 +422,7 @@ export default function TvApp() {
     [closeLayer, playEvent, showToast]
   );
 
-  const playVodItem = useCallback(
+  const startVideo = useCallback(
     (item: VodVideo) => {
       closeLayer();
       void playVod(item);
@@ -419,6 +430,50 @@ export default function TvApp() {
     },
     [closeLayer, playVod, showToast]
   );
+
+  /** OK on a video: a started one first asks whether to continue. */
+  const openVideo = (item: VodVideo, origin: 'vod' | 'bookmarks') => {
+    videoOrigin.current = origin;
+    const bm = findBookmark(item.provider, item.id);
+    if (bm) {
+      setResume({ item, position: bm.position });
+      setLayer('resume');
+    } else startVideo(item);
+  };
+
+  const openBookmark = (b: Bookmark) =>
+    openVideo(
+      {
+        kind: 'item',
+        key: `v:${b.id}`,
+        provider: b.provider,
+        id: b.id,
+        name: b.title ?? b.seriesTitle ?? b.id,
+        logo: b.image,
+        durationSeconds: b.duration,
+        season: b.season,
+        episode: b.episode,
+        seriesTitle: b.seriesTitle,
+        genres: [],
+        cast: [],
+        paid: false,
+        free: false,
+        meta: parseVodMeta({}),
+      },
+      'bookmarks'
+    );
+
+  const chooseResume = (choice: ResumeChoice) => {
+    if (!resume) return;
+    const { item } = resume;
+    if (choice === 'remove') {
+      setLayer(videoOrigin.current);
+      void removeBookmark(item.provider, item.id).catch((e) => showToast((e as Error).message));
+      return;
+    }
+    fromStart.current = choice === 'restart';
+    startVideo(item);
+  };
 
   const openMainTarget = useCallback(
     (target: MainMenuTarget) => {
@@ -442,6 +497,9 @@ export default function TvApp() {
           break;
         case 'recordings':
           setLayer('recordings');
+          break;
+        case 'bookmarks':
+          setLayer('bookmarks');
           break;
         case 'settings':
           setLayer('settings');
@@ -807,9 +865,27 @@ export default function TvApp() {
         <VodPanel
           providers={catalog.providers}
           store={vodStore}
-          onPlay={playVodItem}
+          onPlay={(item) => openVideo(item, 'vod')}
           onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'bookmarks' && (
+        <BookmarksPanel
+          store={bookmarksStore}
+          onOpen={openBookmark}
+          onMainMenu={() => setLayer('main')}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'resume' && resume && (
+        <ResumeDialog
+          title={resume.item.name}
+          position={resume.position}
+          onChoose={chooseResume}
+          onClose={() => setLayer(videoOrigin.current)}
         />
       )}
 

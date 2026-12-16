@@ -568,6 +568,7 @@ def _env_override_warnings(submitted: Dict[str, Any]) -> list:
 @app.route("/vod", methods=["GET"])
 @app.route("/recordings", methods=["GET"])
 @app.route("/events", methods=["GET"])
+@app.route("/bookmarks", methods=["GET"])
 def spa_index():
     return render_template("spa.html")
 
@@ -1155,6 +1156,64 @@ def api_list_events(provider):
             _rec_provider(provider), _iso_arg("start_time"), _iso_arg("end_time")
         )
     )
+
+
+# ---------------------------------------------------------------------------
+# Bookmarks proxy (Ultimate Backend resume positions)
+# ---------------------------------------------------------------------------
+def _bookmark_id(content_id: str) -> str:
+    # The backend route takes a single path segment: ids with "/" cannot be addressed.
+    if (
+        not content_id.strip()
+        or len(content_id) > 255
+        or "/" in content_id
+        or any(ord(c) < 32 for c in content_id)
+    ):
+        raise ClientError("invalid content identifier")
+    return content_id
+
+
+@app.route("/api/bookmarks", methods=["GET"])
+def api_list_bookmarks():
+    data = get_ultimate_backend_client().list_bookmarks()
+    data = data if isinstance(data, dict) else {}
+    errors = data.get("errors")
+    return jsonify(
+        {
+            "bookmarks": data.get("bookmarks") or [],
+            # Names only: the upstream texts can contain hostnames.
+            "failed": sorted(errors) if isinstance(errors, dict) else [],
+        }
+    )
+
+
+@app.route("/api/bookmarks/<provider>/<content_id>", methods=["POST"])
+def api_save_bookmark(provider, content_id):
+    data = _json_body()
+    position = data.get("position_seconds")
+    duration = data.get("duration_seconds")
+    if type(position) is not int or position < -1:
+        raise ClientError("position_seconds must be an integer >= -1")
+    if duration is not None and (type(duration) is not int or duration <= 0):
+        raise ClientError("duration_seconds must be a positive integer")
+    body: Dict[str, Any] = {"content_type": "VOD", "position_seconds": position}
+    if duration is not None:
+        body["duration_seconds"] = duration
+    title = data.get("title")
+    if isinstance(title, str) and title:
+        body["title"] = title[:255]
+    get_ultimate_backend_client().save_bookmark(
+        _rec_provider(provider), _bookmark_id(content_id), body
+    )
+    return "", 204
+
+
+@app.route("/api/bookmarks/<provider>/<content_id>", methods=["DELETE"])
+def api_delete_bookmark(provider, content_id):
+    get_ultimate_backend_client().delete_bookmark(
+        _rec_provider(provider), _bookmark_id(content_id)
+    )
+    return "", 204
 
 
 # ---------------------------------------------------------------------------

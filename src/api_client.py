@@ -126,6 +126,14 @@ class _BaseClient:
                 name, f"{name} is not reachable", 502, f"{method} {url}: {e}"
             ) from e
 
+        if resp.status_code == 501:
+            raise UpstreamError(
+                name,
+                _upstream_message(resp) or f"{name} does not support this",
+                501,
+                f"{method} {url}: HTTP 501",
+            )
+
         if resp.status_code >= 400:
             # 4xx = the request was wrong (e.g. unknown provider id): pass the
             # status through. 5xx = the upstream is broken: report a bad gateway.
@@ -461,6 +469,34 @@ class UltimateBackendClient(_BaseClient):
     def list_recordings(self, provider_id: str) -> Any:
         """Recordings of one provider (JSON as the backend sends it)."""
         return self._request("GET", f"/api/providers/{_seg(provider_id)}/recordings")
+
+    # -- Bookmarks (resume positions) ----------------------------------------
+    # The backend routes live in routes/bookmarks.py.
+
+    def list_bookmarks(self) -> Any:
+        """VOD resume positions of all enabled providers."""
+        # The backend asks one provider after the other: allow more than the default.
+        return self._request(
+            "GET",
+            "/api/bookmarks/all",
+            params={"content_type": "VOD", "include_stale": "true"},
+            timeout=max(self.timeout, 60),
+        )
+
+    def save_bookmark(self, provider_id: str, content_id: str, body: Dict) -> Any:
+        return self._request(
+            "POST",
+            f"/api/providers/{_seg(provider_id)}/bookmarks/{_seg(content_id)}",
+            json=body,
+            timeout=max(self.timeout, 30),
+        )
+
+    def delete_bookmark(self, provider_id: str, content_id: str) -> None:
+        self._request(
+            "DELETE",
+            f"/api/providers/{_seg(provider_id)}/bookmarks/{_seg(content_id)}",
+            timeout=max(self.timeout, 30),
+        )
 
     def delete_recording(self, provider_id: str, recording_id: str) -> None:
         """Permanently delete one recording at the provider."""
