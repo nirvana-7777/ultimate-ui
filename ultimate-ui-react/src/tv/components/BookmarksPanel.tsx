@@ -5,6 +5,7 @@ import { ProgressLine } from '@/components/vod/ProgressLine';
 import {
   enrichBookmark,
   episodeLabel,
+  headline,
   loadBookmarks,
   percentOf,
   remainingLabel,
@@ -13,48 +14,63 @@ import {
 } from '@/lib/bookmarks';
 import { TvImage } from './TvImage';
 
-const COLUMNS = 4;
-/** Pictures and details only this many rows around the selection. */
-const ROW_WINDOW = 2;
+/** Pictures and details only this far around the selection. */
+const LANE_WINDOW = 2;
+const CARD_WINDOW = 6;
 
-/** Provider filter and selection, kept by TvApp so Back from a video returns to the same place. */
+/** Selected lane (null = all providers) and card, kept by TvApp so Back from a video returns to the same place. */
 export interface BookmarksNav {
   provider: string | null;
   sel: number;
 }
 
-/** Started titles as a grid, newest first; the provider filter sits above it. */
+/**
+ * Started titles in horizontal lanes: all of them first, then one lane per provider.
+ * A lane keeps the order of the list as delivered (newest first).
+ */
 export function BookmarksPanel({
   store,
   onOpen,
+  onOptions,
   onMainMenu,
   onClose,
 }: {
   store: MutableRefObject<BookmarksNav>;
   onOpen(b: Bookmark): void;
+  onOptions(b: Bookmark): void;
   onMainMenu(): void;
   onClose(): void;
 }) {
   const { items, loading, loaded, error, failed } = useBookmarks();
   const [nav, setNav] = useState(store.current);
-  /** The focus is on the provider filter. */
-  const [onFilter, setOnFilter] = useState(false);
   store.current = nav;
+  /** Where each lane was left. */
+  const columns = useRef(new Map<string | null, number>());
 
   useEffect(() => {
     void loadBookmarks(true);
   }, []);
 
-  const providers = useMemo(() => [null, ...[...new Set(items.map((b) => b.provider))].sort()], [items]);
-  const provider = providers.includes(nav.provider) ? nav.provider : null;
-  const list = useMemo(() => (provider ? items.filter((b) => b.provider === provider) : items), [items, provider]);
-  const sel = clamp(nav.sel, 0, Math.max(0, list.length - 1));
-  const row = Math.floor(sel / COLUMNS);
+  const lanes = useMemo(
+    () => [
+      { provider: null as string | null, list: items },
+      ...[...new Set(items.map((b) => b.provider))]
+        .sort()
+        .map((p) => ({ provider: p as string | null, list: items.filter((b) => b.provider === p) })),
+    ],
+    [items]
+  );
+  const row = Math.max(0, lanes.findIndex((l) => l.provider === nav.provider));
+  const lane = lanes[row];
+  const sel = clamp(nav.sel, 0, Math.max(0, lane.list.length - 1));
+  const current: Bookmark | undefined = lane.list[sel];
 
-  const move = (to: number) => setNav((n) => ({ ...n, sel: clamp(to, 0, Math.max(0, list.length - 1)) }));
-  const filter = (delta: number) => {
-    const i = clamp(providers.indexOf(provider) + delta, 0, providers.length - 1);
-    setNav({ provider: providers[i], sel: 0 });
+  const move = (to: number) => setNav({ provider: lane.provider, sel: clamp(to, 0, Math.max(0, lane.list.length - 1)) });
+  const switchLane = (delta: number) => {
+    const next = lanes[clamp(row + delta, 0, lanes.length - 1)];
+    if (next === lane) return;
+    columns.current.set(lane.provider, sel);
+    setNav({ provider: next.provider, sel: columns.current.get(next.provider) ?? 0 });
   };
 
   useRemote((e) => {
@@ -66,29 +82,25 @@ export function BookmarksPanel({
         onMainMenu();
         break;
       case 'left':
-        if (onFilter) {
-          if (provider === null) onMainMenu();
-          else filter(-1);
-        } else if (sel % COLUMNS === 0) onMainMenu();
+        if (sel === 0) onMainMenu();
         else move(sel - 1);
         break;
       case 'right':
-        if (onFilter) filter(1);
-        else move(sel + 1);
+        move(sel + 1);
         break;
       case 'up':
-        if (row === 0) setOnFilter(true);
-        else move(sel - COLUMNS);
+        switchLane(-1);
         break;
       case 'down':
-        if (onFilter) setOnFilter(false);
-        else move(sel + COLUMNS);
+        switchLane(1);
         break;
       case 'ok':
       case 'playPause':
-        if (onFilter) setOnFilter(false);
-        else if (list[sel]) onOpen(list[sel]);
+        if (current) onOpen(current);
         else if (error) void loadBookmarks(true);
+        break;
+      case 'okLong':
+        if (current) onOptions(current);
         break;
       default:
         break;
@@ -96,28 +108,21 @@ export function BookmarksPanel({
     return true;
   });
 
-  const grid = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    grid.current?.querySelector(`[data-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [sel, list.length]);
+    const card = scroller.current?.querySelector('.tv-bm.is-selected');
+    card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    card?.closest('section')?.scrollIntoView({ block: 'nearest' }); // keeps the lane's name in view
+  }, [row, sel, items.length]);
 
   return (
     <div className="tv-panel tv-bookmarks" role="dialog" aria-label="Bookmarks">
       <div className="tv-bookmarks__head">
         <div className="tv-bookmarks__title">Bookmarks</div>
-        <div className="tv-bookmarks__chips">
-          {providers.map((p) => (
-            <span
-              key={p ?? ''}
-              className={`tv-bookmarks__chip ${p === provider ? 'is-active' : ''} ${onFilter && p === provider ? 'is-selected' : ''}`}
-            >
-              {p ?? 'Alle'}
-            </span>
-          ))}
-        </div>
+        <div className="tv-bookmarks__hint">OK: weiterschauen, OK halten: Optionen</div>
       </div>
       {failed.length > 0 && <div className="tv-bookmarks__note">Nicht erreichbar: {failed.join(', ')}</div>}
-      {list.length === 0 ? (
+      {items.length === 0 ? (
         <div className="tv-vod__state">
           {!loaded && loading ? (
             <div className="tv-spinner tv-vod__spin" />
@@ -126,15 +131,21 @@ export function BookmarksPanel({
           )}
         </div>
       ) : (
-        <div className="tv-bookmarks__grid" ref={grid}>
-          {list.map((b, i) => (
-            <Card
-              key={`${b.provider}:${b.id}`}
-              b={b}
-              index={i}
-              selected={!onFilter && i === sel}
-              near={Math.abs(Math.floor(i / COLUMNS) - row) <= ROW_WINDOW}
-            />
+        <div className="tv-bookmarks__lanes" ref={scroller}>
+          {lanes.map((l, r) => (
+            <section key={l.provider ?? ''} className="tv-bookmarks__lane">
+              <h3>{l.provider ?? 'Alle Provider'}</h3>
+              <div className="tv-bookmarks__row">
+                {l.list.map((b, i) => (
+                  <Card
+                    key={`${b.provider}:${b.id}`}
+                    b={b}
+                    selected={r === row && i === sel}
+                    near={Math.abs(r - row) <= LANE_WINDOW && Math.abs(i - (r === row ? sel : 0)) <= CARD_WINDOW}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -142,15 +153,15 @@ export function BookmarksPanel({
   );
 }
 
-function Card({ b, index, selected, near }: { b: Bookmark; index: number; selected: boolean; near: boolean }) {
+function Card({ b, selected, near }: { b: Bookmark; selected: boolean; near: boolean }) {
   const [broken, setBroken] = useState(false);
   useEffect(() => {
     if (near) enrichBookmark(b);
   }, [near, b]);
-  const title = b.seriesTitle ?? b.title ?? b.id;
+  const title = headline(b);
   const sub = [episodeLabel(b), remainingLabel(b), b.provider].filter(Boolean).join(' · ');
   return (
-    <div className={`tv-bm ${selected ? 'is-selected' : ''}`} data-idx={index}>
+    <div className={`tv-bm ${selected ? 'is-selected' : ''}`}>
       <div className="tv-bm__pic">
         {b.image && near && !broken ? (
           <TvImage key={b.image} url={b.image} widthRem={26} minPx={480} onFail={() => setBroken(true)} />

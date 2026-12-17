@@ -121,6 +121,7 @@ interface Props {
   /** Survives the panel: playing a video closes it, Back from the video opens it again where it was. */
   store: MutableRefObject<VodNav | null>;
   onPlay(item: VodVideo): void;
+  onOptions(item: VodVideo): void;
   onMainMenu(): void;
   onClose(): void;
 }
@@ -134,7 +135,7 @@ interface Props {
  * Right / OK opens a category, OK on a video plays it. Left / Back goes up one level (at the
  * top: the main menu / closes the panel).
  */
-export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Props) {
+export function VodPanel({ providers, store, onPlay, onOptions, onMainMenu, onClose }: Props) {
   const [nav, setNav] = useState<VodNav>(
     () => store.current ?? { levels: [loadingLevel('VOD', null)], focus: 0 }
   );
@@ -337,6 +338,9 @@ export function VodPanel({ providers, store, onPlay, onMainMenu, onClose }: Prop
       case 'playPause':
         if (selNode?.kind === 'item') onPlay(selNode);
         else if (e.key === 'ok') enter();
+        break;
+      case 'okLong':
+        if (selNode?.kind === 'item') onOptions(selNode);
         break;
       case 'up':
         moveSel(-1);

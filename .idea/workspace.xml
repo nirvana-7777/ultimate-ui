@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="timer dialog" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add bookmarks" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00227" summary="add main menu">
-      <option name="closed" value="true" />
-      <created>1796119943869</created>
-      <option name="number" value="00227" />
-      <option name="presentableId" value="LOCAL-00227" />
-      <option name="project" value="LOCAL" />
-      <updated>1796119943869</updated>
-    </task>
-    <task id="LOCAL-00228" summary="add person row to TV">
-      <option name="closed" value="true" />
-      <created>1796125880108</created>
-      <option name="number" value="00228" />
-      <option name="presentableId" value="LOCAL-00228" />
-      <option name="project" value="LOCAL" />
-      <updated>1796125880108</updated>
     </task>
     <task id="LOCAL-00229" summary="hero fade">
       <option name="closed" value="true" />
@@ -471,14 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797361976938</updated>
     </task>
-    <option name="localTasksCounter" value="276" />
+    <task id="LOCAL-00276" summary="add bookmarks">
+      <option name="closed" value="true" />
+      <created>1797450037724</created>
+      <option name="number" value="00276" />
+      <option name="presentableId" value="LOCAL-00276" />
+      <option name="project" value="LOCAL" />
+      <updated>1797450037724</updated>
+    </task>
+    <task id="LOCAL-00277" summary="add bookmarks">
+      <option name="closed" value="true" />
+      <created>1797450565027</created>
+      <option name="number" value="00277" />
+      <option name="presentableId" value="LOCAL-00277" />
+      <option name="project" value="LOCAL" />
+      <updated>1797450565027</updated>
+    </task>
+    <option name="localTasksCounter" value="278" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="epg details" />
     <MESSAGE value="fix tar" />
     <MESSAGE value="add preload" />
     <MESSAGE value="bumb tar to 8.0.5" />
@@ -503,6 +502,7 @@
     <MESSAGE value="add local recordings thumbnail" />
     <MESSAGE value="catchuo window" />
     <MESSAGE value="timer dialog" />
-    <option name="LAST_COMMIT_MESSAGE" value="timer dialog" />
+    <MESSAGE value="add bookmarks" />
+    <option name="LAST_COMMIT_MESSAGE" value="add bookmarks" />
   </component>
 </project>

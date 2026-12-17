@@ -8,6 +8,7 @@ import { useToast } from '@/lib/toast';
 import {
   enrichBookmark,
   episodeLabel,
+  headline,
   loadBookmarks,
   percentOf,
   remainingLabel,
@@ -50,7 +51,7 @@ export function BookmarksPage() {
   );
 
   const resume = (b: Bookmark, fromStart = false) =>
-    void play(undefined, b.title ?? b.id, episodeLabel(b) || undefined, { provider: b.provider, id: b.id }, {
+    void play(undefined, headline(b), episodeLabel(b) || undefined, { provider: b.provider, id: b.id }, {
       provider: b.provider,
       id: b.id,
       title: b.title,

@@ -105,7 +105,8 @@ const merge = (b: Bookmark, d: Details | undefined): Bookmark =>
   d
     ? {
         ...b,
-        title: d.title ?? b.title,
+        // The provider's own title wins: the looked-up one only fills a gap (it can name something else).
+        title: b.title && b.title !== b.id ? b.title : (d.title ?? b.title),
         image: b.image ?? d.image,
         seriesTitle: b.seriesTitle ?? d.seriesTitle,
         season: b.season ?? d.season,
@@ -285,6 +286,9 @@ export function clock(seconds: number): string {
 
 export const remainingLabel = (b: Bookmark) =>
   b.duration ? `noch ${Math.max(1, Math.round((b.duration - b.position) / 60))} Min` : `bei ${clock(b.position)}`;
+
+/** The one name of an entry, the same on the card, in the dialog and in the player. */
+export const headline = (b: Bookmark) => b.seriesTitle ?? b.title ?? b.id;
 
 export const episodeLabel = (b: Bookmark) =>
   [b.season && b.episode ? `S${String(b.season).padStart(2, '0')}E${String(b.episode).padStart(2, '0')}` : undefined, b.episodeName]

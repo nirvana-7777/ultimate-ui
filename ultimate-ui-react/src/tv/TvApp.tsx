@@ -29,7 +29,7 @@ import { setVodShowPaid } from './vod';
 import { BookmarksPanel, type BookmarksNav } from './components/BookmarksPanel';
 import { ResumeDialog, type ResumeChoice } from './components/ResumeDialog';
 import { useTvBookmarks } from './useTvBookmarks';
-import { findBookmark, removeBookmark, type Bookmark } from '@/lib/bookmarks';
+import { episodeLabel, findBookmark, headline, removeBookmark, type Bookmark } from '@/lib/bookmarks';
 import { parseVodMeta } from '@/lib/vodMeta';
 import { episodeTag, durationLabel, type VodVideo } from './vod';
 import type { RecordingItem } from '@/lib/recordings';
@@ -87,7 +87,7 @@ export default function TvApp() {
   const bookmarksStore = useRef<BookmarksNav>({ provider: null, sel: 0 });
   /** The list the current video was started from: Back returns there. */
   const videoOrigin = useRef<'vod' | 'bookmarks'>('vod');
-  const [resume, setResume] = useState<{ item: VodVideo; position: number } | null>(null);
+  const [resume, setResume] = useState<{ item: VodVideo; detail?: string } | null>(null);
   const fromStart = useRef(false);
 
   const bannerTimer = useRef<number>();
@@ -431,37 +431,38 @@ export default function TvApp() {
     [closeLayer, playVod, showToast]
   );
 
-  /** OK on a video: a started one first asks whether to continue. */
+  /** OK on a video plays it; a started one continues where it stopped (useTvBookmarks). */
   const openVideo = (item: VodVideo, origin: 'vod' | 'bookmarks') => {
     videoOrigin.current = origin;
-    const bm = findBookmark(item.provider, item.id);
-    if (bm) {
-      setResume({ item, position: bm.position });
-      setLayer('resume');
-    } else startVideo(item);
+    fromStart.current = false;
+    startVideo(item);
   };
 
-  const openBookmark = (b: Bookmark) =>
-    openVideo(
-      {
-        kind: 'item',
-        key: `v:${b.id}`,
-        provider: b.provider,
-        id: b.id,
-        name: b.title ?? b.seriesTitle ?? b.id,
-        logo: b.image,
-        durationSeconds: b.duration,
-        season: b.season,
-        episode: b.episode,
-        seriesTitle: b.seriesTitle,
-        genres: [],
-        cast: [],
-        paid: false,
-        free: false,
-        meta: parseVodMeta({}),
-      },
-      'bookmarks'
-    );
+  /** Long OK: only a started title has options. */
+  const openOptions = (item: VodVideo, origin: 'vod' | 'bookmarks', detail?: string) => {
+    if (!findBookmark(item.provider, item.id)) return;
+    videoOrigin.current = origin;
+    setResume({ item, detail });
+    setLayer('resume');
+  };
+
+  const bookmarkVideo = (b: Bookmark): VodVideo => ({
+    kind: 'item',
+    key: `v:${b.id}`,
+    provider: b.provider,
+    id: b.id,
+    name: headline(b),
+    logo: b.image,
+    durationSeconds: b.duration,
+    season: b.season,
+    episode: b.episode,
+    seriesTitle: b.seriesTitle,
+    genres: [],
+    cast: [],
+    paid: false,
+    free: false,
+    meta: parseVodMeta({}),
+  });
 
   const chooseResume = (choice: ResumeChoice) => {
     if (!resume) return;
@@ -471,7 +472,7 @@ export default function TvApp() {
       void removeBookmark(item.provider, item.id).catch((e) => showToast((e as Error).message));
       return;
     }
-    fromStart.current = choice === 'restart';
+    fromStart.current = true;
     startVideo(item);
   };
 
@@ -866,6 +867,7 @@ export default function TvApp() {
           providers={catalog.providers}
           store={vodStore}
           onPlay={(item) => openVideo(item, 'vod')}
+          onOptions={(item) => openOptions(item, 'vod')}
           onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
         />
@@ -874,7 +876,8 @@ export default function TvApp() {
       {layer === 'bookmarks' && (
         <BookmarksPanel
           store={bookmarksStore}
-          onOpen={openBookmark}
+          onOpen={(b) => openVideo(bookmarkVideo(b), 'bookmarks')}
+          onOptions={(b) => openOptions(bookmarkVideo(b), 'bookmarks', episodeLabel(b) || undefined)}
           onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
         />
@@ -883,7 +886,7 @@ export default function TvApp() {
       {layer === 'resume' && resume && (
         <ResumeDialog
           title={resume.item.name}
-          position={resume.position}
+          detail={resume.detail}
           onChoose={chooseResume}
           onClose={() => setLayer(videoOrigin.current)}
         />
