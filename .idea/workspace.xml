@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="bookmarks as lanes" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="add logos" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,14 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00230" summary="hero gradient">
-      <option name="closed" value="true" />
-      <created>1796127356427</created>
-      <option name="number" value="00230" />
-      <option name="presentableId" value="LOCAL-00230" />
-      <option name="project" value="LOCAL" />
-      <updated>1796127356427</updated>
     </task>
     <task id="LOCAL-00231" summary="icons">
       <option name="closed" value="true" />
@@ -471,14 +463,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797496548650</updated>
     </task>
-    <option name="localTasksCounter" value="279" />
+    <task id="LOCAL-00279" summary="add logos">
+      <option name="closed" value="true" />
+      <created>1797622414251</created>
+      <option name="number" value="00279" />
+      <option name="presentableId" value="LOCAL-00279" />
+      <option name="project" value="LOCAL" />
+      <updated>1797622414251</updated>
+    </task>
+    <option name="localTasksCounter" value="280" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add preload" />
     <MESSAGE value="bumb tar to 8.0.5" />
     <MESSAGE value="adapt tv bar" />
     <MESSAGE value="add events" />
@@ -503,6 +502,7 @@
     <MESSAGE value="timer dialog" />
     <MESSAGE value="add bookmarks" />
     <MESSAGE value="bookmarks as lanes" />
-    <option name="LAST_COMMIT_MESSAGE" value="bookmarks as lanes" />
+    <MESSAGE value="add logos" />
+    <option name="LAST_COMMIT_MESSAGE" value="add logos" />
   </component>
 </project>
