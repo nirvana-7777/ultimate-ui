@@ -18,6 +18,7 @@ export interface VodProviderNode {
   key: string;
   provider: string;
   name: string;
+  logo?: string;
 }
 
 /** A browsable node: category, collection, series, season ... */
@@ -159,7 +160,7 @@ export function seasonNumber(name: string): number | undefined {
 
 /**
  * The backend does not guarantee an order: "Staffel 2" may come before "Staffel 1". Season folders
- * are sorted by their number and episodes by season/episode. Everything else keeps its place: the
+ * are sorted by their number (ascending), episodes newest first: highest season/episode on top. Everything else keeps its place: the
  * sorted entries only move between the slots the entries of their own kind already occupy.
  */
 export function sortVodEntries(entries: VodNode[]): VodNode[] {
@@ -184,7 +185,7 @@ export function sortVodEntries(entries: VodNode[]): VodNode[] {
   reorder(episodeSlots, (a, b) => {
     const x = a as VodVideo;
     const y = b as VodVideo;
-    return (x.season ?? 0) - (y.season ?? 0) || (x.episode ?? 0) - (y.episode ?? 0);
+    return (y.season ?? 0) - (x.season ?? 0) || (y.episode ?? 0) - (x.episode ?? 0);
   });
   return out;
 }

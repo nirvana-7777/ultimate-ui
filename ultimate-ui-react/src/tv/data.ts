@@ -34,6 +34,8 @@ export function useClock(intervalMs = 15_000): number {
 export interface TvProvider {
   key: string;
   label: string;
+  /** Provider logo (backend field "logo"); optional, not every provider has one. */
+  logo?: string;
 }
 
 const rawNumber = (ch: TvChannel): number => {
@@ -67,7 +69,7 @@ export function useTvCatalog(service: EPGService) {
     return { loading: false, error: null, providers: cached.providers, channels: cached.channels };
   });
   const [attempt, setAttempt] = useState(0);
-  const signature = useRef(catalogSignature(state.channels));
+  const signature = useRef(catalogSignature(state.channels, state.providers));
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +82,7 @@ export function useTvCatalog(service: EPGService) {
         .map((p: any) => ({
           key: String(p.name ?? p.id ?? ''),
           label: String(p.label || p.name || `Provider ${p.id}`),
+          logo: typeof p.logo === 'string' && p.logo.trim() ? p.logo.trim() : undefined,
         }))
         .filter((p: TvProvider) => p.key);
 
@@ -112,7 +115,7 @@ export function useTvCatalog(service: EPGService) {
 
       // Logos are kept on the device: fetched quietly after start, shown from there next time.
       setTimeout(() => prefetchImages(channels.map((c) => c.icon_url)), 3000);
-      const sig = catalogSignature(channels);
+      const sig = catalogSignature(channels, providers);
       writeCatalog({ providers, channels });
       if (sig === signature.current) {
         setState((s) => (s.loading || s.error ? { ...s, loading: false, error: null } : s));

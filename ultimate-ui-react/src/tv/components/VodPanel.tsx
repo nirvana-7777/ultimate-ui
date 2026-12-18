@@ -190,7 +190,7 @@ export function VodPanel({ providers, store, onPlay, onOptions, onMainMenu, onCl
     for (const p of providers) {
       loadVodPage({ provider: p.key, contentId: '' })
         .then((page) => {
-          if (page.entries.length) found.set(p.key, { kind: 'provider', key: `p:${p.key}`, provider: p.key, name: p.label });
+          if (page.entries.length) found.set(p.key, { kind: 'provider', key: `p:${p.key}`, provider: p.key, name: p.label, logo: p.logo });
         })
         .catch((e) => {
           // 404 is how a provider without VOD answers: not worth a line.
@@ -514,7 +514,7 @@ const PlayIcon = () => (
 /** Compact line: provider, category, or a video in a narrow list. */
 function VodRow({ node, index, selected, near }: { node: VodNode; index: number; selected: boolean; near: boolean }) {
   const [failed, setFailed] = useState(false);
-  const logo = node.kind === 'provider' ? undefined : node.logo;
+  const logo = node.logo;
   const sub =
     node.kind === 'category'
       ? node.childCount

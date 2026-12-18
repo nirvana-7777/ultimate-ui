@@ -875,6 +875,7 @@ export default function TvApp() {
 
       {layer === 'bookmarks' && (
         <BookmarksPanel
+          providers={catalog.providers}
           store={bookmarksStore}
           onOpen={(b) => openVideo(bookmarkVideo(b), 'bookmarks')}
           onOptions={(b) => openOptions(bookmarkVideo(b), 'bookmarks', episodeLabel(b) || undefined)}

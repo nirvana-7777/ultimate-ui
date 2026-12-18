@@ -13,6 +13,7 @@ import {
   type Bookmark,
 } from '@/lib/bookmarks';
 import { TvImage } from './TvImage';
+import type { TvProvider } from '../data';
 
 /** Pictures and details only this far around the selection. */
 const LANE_WINDOW = 2;
@@ -29,12 +30,14 @@ export interface BookmarksNav {
  * A lane keeps the order of the list as delivered (newest first).
  */
 export function BookmarksPanel({
+  providers,
   store,
   onOpen,
   onOptions,
   onMainMenu,
   onClose,
 }: {
+  providers: TvProvider[];
   store: MutableRefObject<BookmarksNav>;
   onOpen(b: Bookmark): void;
   onOptions(b: Bookmark): void;
@@ -42,6 +45,9 @@ export function BookmarksPanel({
   onClose(): void;
 }) {
   const { items, loading, loaded, error, failed } = useBookmarks();
+  /** Provider id ("magenta2", "RTLPlus") -> its name and logo. */
+  const byKey = useMemo(() => new Map(providers.map((p) => [p.key, p])), [providers]);
+  const nameOf = (id: string) => byKey.get(id)?.label ?? id;
   const [nav, setNav] = useState(store.current);
   store.current = nav;
   /** Where each lane was left. */
@@ -121,7 +127,7 @@ export function BookmarksPanel({
         <div className="tv-bookmarks__title">Bookmarks</div>
         <div className="tv-bookmarks__hint">OK: weiterschauen, OK halten: Optionen</div>
       </div>
-      {failed.length > 0 && <div className="tv-bookmarks__note">Nicht erreichbar: {failed.join(', ')}</div>}
+      {failed.length > 0 && <div className="tv-bookmarks__note">Nicht erreichbar: {failed.map(nameOf).join(', ')}</div>}
       {items.length === 0 ? (
         <div className="tv-vod__state">
           {!loaded && loading ? (
@@ -134,12 +140,18 @@ export function BookmarksPanel({
         <div className="tv-bookmarks__lanes" ref={scroller}>
           {lanes.map((l, r) => (
             <section key={l.provider ?? ''} className="tv-bookmarks__lane">
-              <h3>{l.provider ?? 'Alle Provider'}</h3>
+              <h3>
+                {l.provider && byKey.get(l.provider)?.logo && (
+                  <ProviderLogo key={l.provider} provider={byKey.get(l.provider)!} className="tv-bookmarks__logo" />
+                )}
+                <span>{l.provider ? nameOf(l.provider) : 'Alle Provider'}</span>
+              </h3>
               <div className="tv-bookmarks__row">
                 {l.list.map((b, i) => (
                   <Card
                     key={`${b.provider}:${b.id}`}
                     b={b}
+                    provider={byKey.get(b.provider)}
                     selected={r === row && i === sel}
                     near={Math.abs(r - row) <= LANE_WINDOW && Math.abs(i - (r === row ? sel : 0)) <= CARD_WINDOW}
                   />
@@ -153,13 +165,22 @@ export function BookmarksPanel({
   );
 }
 
-function Card({ b, selected, near }: { b: Bookmark; selected: boolean; near: boolean }) {
+/** The provider's logo; if it cannot be loaded nothing is drawn (the name stands next to it or replaces it). */
+function ProviderLogo({ provider, className }: { provider: TvProvider; className: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!provider.logo || failed) return null;
+  return <TvImage url={provider.logo} widthRem={6} minPx={96} cache className={className} onFail={() => setFailed(true)} />;
+}
+
+function Card({ b, provider, selected, near }: { b: Bookmark; provider?: TvProvider; selected: boolean; near: boolean }) {
   const [broken, setBroken] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   useEffect(() => {
     if (near) enrichBookmark(b);
   }, [near, b]);
   const title = headline(b);
-  const sub = [episodeLabel(b), remainingLabel(b), b.provider].filter(Boolean).join(' · ');
+  const sub = [episodeLabel(b), remainingLabel(b)].filter(Boolean).join(' · ');
+  const providerName = provider?.label ?? b.provider;
   return (
     <div className={`tv-bm ${selected ? 'is-selected' : ''}`}>
       <div className="tv-bm__pic">
@@ -171,7 +192,25 @@ function Card({ b, selected, near }: { b: Bookmark; selected: boolean; near: boo
         <ProgressLine percent={percentOf(b)} />
       </div>
       <div className="tv-bm__title">{title}</div>
-      <div className="tv-bm__sub">{sub}</div>
+      <div className="tv-bm__sub">
+        {sub}
+        {sub && ' · '}
+        {/* Logo as tall as the text; without a (loadable) logo the provider's name stands there. */}
+        {provider?.logo && !logoFailed ? (
+          <TvImage
+            key={provider.logo}
+            url={provider.logo}
+            widthRem={4}
+            minPx={64}
+            cache
+            alt={providerName}
+            className="tv-bm__logo"
+            onFail={() => setLogoFailed(true)}
+          />
+        ) : (
+          providerName
+        )}
+      </div>
     </div>
   );
 }

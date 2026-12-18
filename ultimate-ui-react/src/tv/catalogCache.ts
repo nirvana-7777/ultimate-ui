@@ -71,8 +71,12 @@ export function clearCatalog(): void {
 }
 
 /** Cheap change detection: same channels in the same order with the same look = nothing to re-render. */
-export function catalogSignature(channels: TvChannel[]): string {
+export function catalogSignature(channels: TvChannel[], providers: { key: string; label: string; logo?: string }[] = []): string {
   let h = 5381;
+  for (const p of providers) {
+    const part = `${p.key}|${p.label}|${p.logo ?? ''}`;
+    for (let i = 0; i < part.length; i++) h = ((h << 5) + h + part.charCodeAt(i)) | 0;
+  }
   for (const c of channels) {
     const part = `${c.uid}|${c.display_name}|${c.icon_url ?? ''}|${c.number}|${c.catchup?.hours ?? 0}`;
     for (let i = 0; i < part.length; i++) h = ((h << 5) + h + part.charCodeAt(i)) | 0;
