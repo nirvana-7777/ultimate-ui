@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^8.6.3",
-    "motion": "^14.14.0",
+    "motion": "^15.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.93.0",
