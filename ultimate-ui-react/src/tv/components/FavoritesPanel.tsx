@@ -3,6 +3,7 @@ import { useRemote } from '../remote';
 import { clamp } from '../format';
 import { loadFavorites, useFavorites, useNewEpisodes, type Favorite, type NewEpisode } from '@/lib/favorites';
 import { TvImage } from './TvImage';
+import { ProviderLogo, ProviderMark } from './ProviderMark';
 import type { TvProvider } from '../data';
 
 const LANE_WINDOW = 2;
@@ -140,6 +141,9 @@ export function FavoritesPanel({
           {lanes.map((l, r) => (
             <section key={l.provider ?? ''} className="tv-bookmarks__lane">
               <h3>
+                {l.provider && byKey.get(l.provider)?.logo && (
+                  <ProviderLogo key={l.provider} provider={byKey.get(l.provider)!} className="tv-bookmarks__logo" />
+                )}
                 <span>{l.provider ? nameOf(l.provider) : 'Alle Provider'}</span>
               </h3>
               <div className="tv-bookmarks__row">
@@ -167,7 +171,7 @@ function FavCard({ f, news, provider, selected, near }: { f: Favorite; news?: Ne
   const title = f.seriesTitle ?? f.title ?? f.id;
   const image = f.image ?? news?.image;
   const tag = news?.season && news.episode ? `S${String(news.season).padStart(2, '0')}E${String(news.episode).padStart(2, '0')}` : undefined;
-  const sub = news ? [tag, news.title].filter(Boolean).join(' · ') : (provider?.label ?? f.provider);
+  const sub = news ? [tag, news.title].filter(Boolean).join(' · ') : '';
   return (
     <div className={`tv-bm ${selected ? 'is-selected' : ''}`}>
       <div className="tv-bm__pic">
@@ -179,7 +183,11 @@ function FavCard({ f, news, provider, selected, near }: { f: Favorite; news?: Ne
         {news && <span className="tv-bm__new">Neu</span>}
       </div>
       <div className="tv-bm__title">{title}</div>
-      <div className="tv-bm__sub">{sub}</div>
+      <div className="tv-bm__sub">
+        {sub}
+        {sub && ' · '}
+        <ProviderMark provider={provider} id={f.provider} />
+      </div>
     </div>
   );
 }

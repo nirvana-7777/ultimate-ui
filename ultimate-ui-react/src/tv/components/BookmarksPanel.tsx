@@ -13,6 +13,7 @@ import {
   type Bookmark,
 } from '@/lib/bookmarks';
 import { TvImage } from './TvImage';
+import { ProviderLogo, ProviderMark } from './ProviderMark';
 import { useNewEpisodes, type NewEpisode } from '@/lib/favorites';
 import type { TvProvider } from '../data';
 
@@ -182,13 +183,6 @@ export function BookmarksPanel({
   );
 }
 
-/** The provider's logo; if it cannot be loaded nothing is drawn (the name stands next to it or replaces it). */
-function ProviderLogo({ provider, className }: { provider: TvProvider; className: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!provider.logo || failed) return null;
-  return <TvImage url={provider.logo} widthRem={6} minPx={96} cache className={className} onFail={() => setFailed(true)} />;
-}
-
 function Card({ b, provider, selected, near }: { b: Bookmark; provider?: TvProvider; selected: boolean; near: boolean }) {
   const [broken, setBroken] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -252,7 +246,7 @@ function NewCard({ n, provider, selected, near }: { n: NewEpisode; provider?: Tv
       <div className="tv-bm__sub">
         {sub}
         {sub && ' · '}
-        {provider?.label ?? n.provider}
+        <ProviderMark provider={provider} id={n.provider} />
       </div>
     </div>
   );
