@@ -20,7 +20,10 @@ def test_list_hides_upstream_error_texts(client, backend):
         "errors": {"zdf": "http://internal-host failed"},
     }
     res = client.get("/api/favorites")
-    assert res.get_json() == {"favorites": [{"ContentId": "series_1"}], "failed": ["zdf"]}
+    assert res.get_json() == {
+        "favorites": [{"ContentId": "series_1"}],
+        "failed": ["zdf"],
+    }
 
 
 def test_list_survives_a_non_dict_answer(client, backend):
@@ -61,13 +64,17 @@ def test_add_defaults_to_program_and_drops_non_http_thumbnails(client, backend):
         json={"thumbnail_url": "javascript:alert(1)"},
         headers=CSRF,
     )
-    backend.add_favorite.assert_called_once_with("zdf", "series_1", {"favorite_type": "PROGRAM"})
+    backend.add_favorite.assert_called_once_with(
+        "zdf", "series_1", {"favorite_type": "PROGRAM"}
+    )
 
 
 @pytest.mark.parametrize("favorite_type", ["LIVE", "EVENT", "nonsense"])
 def test_add_rejects_other_types(client, backend, favorite_type):
     res = client.post(
-        "/api/favorites/zdf/series_1", json={"favorite_type": favorite_type}, headers=CSRF
+        "/api/favorites/zdf/series_1",
+        json={"favorite_type": favorite_type},
+        headers=CSRF,
     )
     assert res.status_code == 400
     backend.add_favorite.assert_not_called()
