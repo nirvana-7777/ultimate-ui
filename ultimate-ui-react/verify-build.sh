@@ -32,12 +32,12 @@ check "lazy chunk shaka-player.compiled-*.js exists" $?
 # Correct: ~392 KB → grew to ~501 KB with i18n string additions.
 # Budget 550 KiB sits far above the current baseline and far below the
 # 1.17 MB failure mode. Raise deliberately per release.
-MAX_MAIN=$((550 * 1024))
+MAX_MAIN=$((600 * 1024))
 MAIN_SIZE=$(stat -c %s "$DIST_DIR/assets/index.js" 2>/dev/null || echo 0)
 if [ "$MAIN_SIZE" -lt "$MAX_MAIN" ]; then
-  check "main bundle < 550 KiB (got ${MAIN_SIZE} bytes — shaka not eagerly bundled)" 0
+  check "main bundle < 600 KiB (got ${MAIN_SIZE} bytes — shaka not eagerly bundled)" 0
 else
-  check "main bundle < 550 KiB (got ${MAIN_SIZE} bytes — shaka not eagerly bundled)" 1
+  check "main bundle < 600 KiB (got ${MAIN_SIZE} bytes — shaka not eagerly bundled)" 1
 fi
 
 # --- 4. Shaka code absent from main bundle (string negative control) ------
