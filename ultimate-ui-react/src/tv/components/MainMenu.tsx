@@ -2,24 +2,34 @@ import { useState } from 'react';
 import { useRemote } from '../remote';
 import { clamp } from '../format';
 
-export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'settings';
+export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favs' | 'settings';
 
 const ENTRIES: { id: MainMenuTarget; label: string; sub?: boolean }[] = [
   { id: 'channels', label: 'Kanäle' },
-  { id: 'favorites', label: 'Favoriten', sub: true },
+  { id: 'favorites', label: 'Lieblingssender', sub: true },
   { id: 'guide', label: 'Programmführer', sub: true },
   { id: 'events', label: 'Events' },
   { id: 'recordings', label: 'Aufnahmen' },
   { id: 'vod', label: 'VOD' },
   { id: 'bookmarks', label: 'Bookmarks' },
+  { id: 'favs', label: 'Favoriten' },
   { id: 'settings', label: 'Einstellungen' },
 ];
 
 /**
  * The one main menu (Menu key, or Left on the groups column): a column at the left edge like the
- * channel groups. Favourites and the programme guide hang under Channels, then Events and Recordings; Settings is always last.
+ * channel groups. Favourite channels and the programme guide hang under Channels, then Events, Recordings, VOD, Bookmarks and Favorites (series); Settings is always last.
  */
-export function MainMenu({ onSelect, onClose }: { onSelect(target: MainMenuTarget): void; onClose(): void }) {
+export function MainMenu({
+  onSelect,
+  onClose,
+  fresh = false,
+}: {
+  onSelect(target: MainMenuTarget): void;
+  onClose(): void;
+  /** A favourite series has a new episode: Bookmarks and Favorites say so. */
+  fresh?: boolean;
+}) {
   const [sel, setSel] = useState(0);
   useRemote((e) => {
     if (e.key === 'up') setSel((s) => clamp(s - 1, 0, ENTRIES.length - 1));
@@ -40,6 +50,7 @@ export function MainMenu({ onSelect, onClose }: { onSelect(target: MainMenuTarge
             role="menuitem"
           >
             <span>{it.label}</span>
+            {fresh && (it.id === 'bookmarks' || it.id === 'favs') && <em className="tv-menu-new">Neu</em>}
           </div>
         ))}
       </div>

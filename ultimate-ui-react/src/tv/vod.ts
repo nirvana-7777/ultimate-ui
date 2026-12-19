@@ -51,6 +51,8 @@ export interface VodVideo {
   season?: number;
   episode?: number;
   seriesTitle?: string;
+  /** The provider's id of the series this episode belongs to (not always a node of the tree). */
+  seriesId?: string;
   /** Costs extra (rental, purchase, pay-per-view). */
   paid: boolean;
   free: boolean;
@@ -144,6 +146,7 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
     season: num(raw.season_number),
     episode: num(raw.episode_number),
     seriesTitle: str(raw.series_title),
+    seriesId: str(raw.series_id),
     paid: isPaidRaw(raw),
     free: raw.IsFree === true,
     meta: parseVodMeta(raw),
@@ -287,6 +290,36 @@ export function loadVodPage(ref: NodeRef, cursor: string | null = null): Promise
 export function cachedVodPage(ref: NodeRef): VodPageResult | null {
   const hit = pages.get(`${refKey(ref)}\u0000`);
   return hit && Date.now() - hit.at < PAGE_TTL_MS ? hit.page : null;
+}
+
+/** Every entry of a node: all pages, newest data first from the cache. A node that never ends stops after maxPages. */
+export async function loadAllEntries(ref: NodeRef, maxPages = 25): Promise<VodNode[]> {
+  const out: VodNode[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  for (let page = 0; page < maxPages; page++) {
+    const r: VodPageResult = await loadVodPage(ref, cursor);
+    for (const n of r.entries) {
+      if (!seen.has(n.key)) {
+        seen.add(n.key);
+        out.push(n);
+      }
+    }
+    cursor = r.nextCursor;
+    if (!cursor) break;
+  }
+  return sortVodEntries(out);
+}
+
+/** One playable entry by id (the backend answers a single entry for a video). */
+export async function fetchVideo(provider: string, id: string): Promise<VodVideo | null> {
+  const data = await api.get<any>(nodePath(provider, id));
+  const entries: any[] = Array.isArray(data?.entries) ? data.entries : [];
+  for (const raw of entries) {
+    const n = normalizeNode(raw, provider);
+    if (n?.kind === 'item') return n;
+  }
+  return null;
 }
 
 // ------------------------------------------------------------- playback

@@ -498,6 +498,29 @@ class UltimateBackendClient(_BaseClient):
             timeout=max(self.timeout, 30),
         )
 
+    # -- Favorites (saved series / titles) -----------------------------------
+    # The backend routes live in routes/favorites.py.
+
+    def list_favorites(self) -> Any:
+        """Favorites of all enabled providers (programs and clips; not live channels)."""
+        # One provider after the other, like the bookmarks.
+        return self._request("GET", "/api/favorites/all", timeout=max(self.timeout, 60))
+
+    def add_favorite(self, provider_id: str, content_id: str, body: Dict) -> Any:
+        return self._request(
+            "POST",
+            f"/api/providers/{_seg(provider_id)}/favorites/{_seg(content_id)}",
+            json=body,
+            timeout=max(self.timeout, 30),
+        )
+
+    def remove_favorite(self, provider_id: str, content_id: str) -> None:
+        self._request(
+            "DELETE",
+            f"/api/providers/{_seg(provider_id)}/favorites/{_seg(content_id)}",
+            timeout=max(self.timeout, 30),
+        )
+
     def delete_recording(self, provider_id: str, recording_id: str) -> None:
         """Permanently delete one recording at the provider."""
         self._request(

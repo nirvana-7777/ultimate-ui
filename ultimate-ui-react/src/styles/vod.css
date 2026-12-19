@@ -296,3 +296,20 @@
 @media (max-width: 768px) {
   .bm-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 10px; }
 }
+
+/* Favourites: "Neu" label and section titles */
+.new-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 8px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fff;
+  background: var(--accent-color);
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.bm-section { margin: 4px 0 10px; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
+.bm-section:not(:first-child) { margin-top: 22px; }

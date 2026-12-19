@@ -12,6 +12,9 @@ import { AccessBadge } from './VodCard';
 import { ProgressLine } from './ProgressLine';
 import { clock, findBookmark, percentOf, useBookmarks } from '@/lib/bookmarks';
 import type { PlayVod } from '@/hooks/useVodPlayer';
+import { pickNext, type UpNextSource } from '@/lib/upNext';
+import { toggleFavorite, useIsFavorite } from '@/lib/favorites';
+import { useToast } from '@/lib/toast';
 
 interface Props {
   item: VodItem | null;
@@ -64,6 +67,15 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
   // Backend details (people, languages, availability ...) arrive after the modal is open.
   const [meta, setMeta] = useState<VodMeta | null>(null);
   const backendProvider = item?.providers[0] ?? provider;
+  const favProvider = provider ?? item?.providers[0];
+  const isFavorite = useIsFavorite(favProvider ?? undefined, item?.id);
+  const { showToast } = useToast();
+  const toggleFav = () => {
+    if (!item || !favProvider) return;
+    toggleFavorite({ provider: favProvider, id: item.id, type: 'PROGRAM', title: item.title, seriesTitle: item.kind === 'show' ? item.title : undefined, image: item.poster })
+      .then((on) => showToast(on ? `${item.title} zu Favoriten hinzugefügt` : `${item.title} aus Favoriten entfernt`, 'success'))
+      .catch((e) => showToast((e as Error).message, 'warning'));
+  };
 
   useEffect(() => {
     setMeta(null);
@@ -133,6 +145,38 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
       ]
     : [];
   const trailer = item?.trailerUrl ?? meta?.trailerUrl;
+
+  const epProvider = (e: VodEpisode) => e.provider || item?.providers[0];
+  const epPlayable = (e: VodEpisode) =>
+    playableUrl(e) || (e.drm && !e.dynamic && !!epProvider(e) && !!e.id);
+
+  /** Plays one episode; what follows is looked up in the list the viewer is looking at. */
+  const playEpisode = (e: VodEpisode) => {
+    if (!item) return;
+    const p = epProvider(e);
+    const tag = (x: VodEpisode) => `S${String(x.season).padStart(2, '0')}E${String(x.episode).padStart(2, '0')}`;
+    const upNext: UpNextSource = async () => {
+      const next = pickNext(episodes, e);
+      if (!next || !epPlayable(next)) return null;
+      return {
+        key: next.key,
+        title: next.title || `Episode ${next.episode}`,
+        subtitle: `${item.title} · ${tag(next)}`,
+        image: item.poster,
+        description: next.plot,
+        durationSeconds: next.durationSeconds,
+        start: () => playEpisode(next),
+      };
+    };
+    void onPlay(
+      e.manifestUrl,
+      `${item.title} · ${tag(e)}`,
+      e.title,
+      e.drm ? { provider: p!, id: e.id } : undefined,
+      p ? { provider: p, id: e.id, title: e.title || item.title, durationSeconds: e.durationSeconds } : undefined,
+      upNext
+    );
+  };
 
   return (
     <Modal open={!!item} onClose={onClose} maxWidth={900}>
@@ -227,6 +271,13 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                       )}
                     </div>
                   )}
+                  {favProvider && (
+                    <div className="modal-actions vod-actions">
+                      <button className="btn-reminder" onClick={toggleFav} aria-pressed={isFavorite}>
+                        {isFavorite ? '★ In Favoriten' : '☆ Zu Favoriten'}
+                      </button>
+                    </div>
+                  )}
                   {meta?.copyright && <div className="vod-copyright">© {meta.copyright}</div>}
                 </div>
               </div>
@@ -279,22 +330,7 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                               small
                               target={e}
                               canResolveDrm={!!(e.provider || item.providers[0]) && !!e.id}
-                              onPlay={() =>
-                                onPlay(
-                                  e.manifestUrl,
-                                  `${item.title} · S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}`,
-                                  e.title,
-                                  e.drm ? { provider: (e.provider || item.providers[0])!, id: e.id } : undefined,
-                                  e.provider || item.providers[0]
-                                    ? {
-                                        provider: (e.provider || item.providers[0])!,
-                                        id: e.id,
-                                        title: e.title || item.title,
-                                        durationSeconds: e.durationSeconds,
-                                      }
-                                    : undefined
-                                )
-                              }
+                              onPlay={() => playEpisode(e)}
                             />
                           </li>
                         ))}

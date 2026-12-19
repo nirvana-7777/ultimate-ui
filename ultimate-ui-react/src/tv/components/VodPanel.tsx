@@ -18,7 +18,8 @@ import {
   type VodVideo,
 } from '../vod';
 import { availability, communityLabel, creditText, tierLabel, vodTechLabels } from '@/lib/vodMeta';
-import { useProgress } from '@/lib/bookmarks';
+import { findBookmark, useProgress } from '@/lib/bookmarks';
+import { useIsFavorite } from '@/lib/favorites';
 import { ProgressLine } from '@/components/vod/ProgressLine';
 import { AutoScrollText } from './AutoScrollText';
 import { TvImage, imageSrc } from './TvImage';
@@ -93,6 +94,24 @@ function levelOf(node: VodNode): Level {
 const isRich = (level: Level | undefined) =>
   !!level && level.entries.some((e) => e.kind === 'item' || (e.kind === 'category' && !!e.description));
 
+/** A nav that opens straight on one node (a favourite): provider list and provider root load behind it, Left goes up through them. */
+export function deepLinkNav(providers: TvProvider[], provider: string, id: string, title: string): VodNav {
+  const label = providers.find((p) => p.key === provider)?.label ?? provider;
+  return {
+    levels: [loadingLevel('VOD', null), loadingLevel(label, { provider, contentId: '' }), loadingLevel(title, { provider, contentId: id })],
+    focus: 2,
+  };
+}
+
+/** Ids of the folders a video is in, nearest first (season, series): where the next episode is found. */
+const parentsOf = (levels: Level[], focus: number): string[] =>
+  levels
+    .slice(1, focus + 1)
+    .reverse()
+    .map((l) => l.ref?.contentId ?? '')
+    .filter(Boolean)
+    .slice(0, 2);
+
 const wrap = (i: number, delta: number, n: number) => (n <= 0 ? 0 : (((i + delta) % n) + n) % n);
 
 const sameRef = (a: NodeRef | null, b: NodeRef | null) => (a && b ? refKey(a) === refKey(b) : a === b);
@@ -120,8 +139,11 @@ interface Props {
   providers: TvProvider[];
   /** Survives the panel: playing a video closes it, Back from the video opens it again where it was. */
   store: MutableRefObject<VodNav | null>;
-  onPlay(item: VodVideo): void;
+  /** parents: the folders the video was started from, nearest first. */
+  onPlay(item: VodVideo, parents: string[]): void;
   onOptions(item: VodVideo): void;
+  /** Long OK on a folder or a video without a saved position: add it to the favourites or take it out. */
+  onFavorite(node: VodCategoryNode | VodVideo): void;
   onMainMenu(): void;
   onClose(): void;
 }
@@ -135,7 +157,7 @@ interface Props {
  * Right / OK opens a category, OK on a video plays it. Left / Back goes up one level (at the
  * top: the main menu / closes the panel).
  */
-export function VodPanel({ providers, store, onPlay, onOptions, onMainMenu, onClose }: Props) {
+export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMainMenu, onClose }: Props) {
   const [nav, setNav] = useState<VodNav>(
     () => store.current ?? { levels: [loadingLevel('VOD', null)], focus: 0 }
   );
@@ -336,11 +358,13 @@ export function VodPanel({ providers, store, onPlay, onOptions, onMainMenu, onCl
         break;
       case 'ok':
       case 'playPause':
-        if (selNode?.kind === 'item') onPlay(selNode);
+        if (selNode?.kind === 'item') onPlay(selNode, parentsOf(levels, focus));
         else if (e.key === 'ok') enter();
         break;
       case 'okLong':
-        if (selNode?.kind === 'item') onOptions(selNode);
+        // A started video has its resume options; everything else can become a favourite.
+        if (selNode?.kind === 'item' && findBookmark(selNode.provider, selNode.id)) onOptions(selNode);
+        else if (selNode && selNode.kind !== 'provider') onFavorite(selNode);
         break;
       case 'up':
         moveSel(-1);
@@ -409,11 +433,11 @@ export function VodPanel({ providers, store, onPlay, onOptions, onMainMenu, onCl
       <div className="tv-vod__hint">
         {selNode?.kind === 'item' ? (
           <>
-            <b>OK</b> Abspielen · <b>←</b> Zurück · <b>Menü</b> Hauptmenü
+            <b>OK</b> Abspielen · <b>OK halten</b> Favorit · <b>←</b> Zurück · <b>Menü</b> Hauptmenü
           </>
         ) : (
           <>
-            <b>OK</b> / <b>→</b> Öffnen · <b>←</b> {focus > 0 ? 'Zurück' : 'Hauptmenü'}
+            <b>OK</b> / <b>→</b> Öffnen · {selNode?.kind === 'category' && <><b>OK halten</b> Favorit · </>}<b>←</b> {focus > 0 ? 'Zurück' : 'Hauptmenü'}
           </>
         )}
       </div>
@@ -499,6 +523,15 @@ function LevelList({ level, wide, active, showSel = true }: ListProps) {
   );
 }
 
+/** Small star behind the name of a favourite. */
+function FavStar({ provider, id }: { provider: string; id: string }) {
+  return useIsFavorite(provider, id) ? (
+    <span className="tv-fav-star" role="img" aria-label="Favorit">
+      ★
+    </span>
+  ) : null;
+}
+
 const FolderIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="tv-vod-row__glyph">
     <path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.2h7A2.5 2.5 0 0 1 21 8.7v8.8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" />
@@ -535,6 +568,7 @@ function VodRow({ node, index, selected, near }: { node: VodNode; index: number;
         )}
       </div>
       <span className="tv-vod-row__name">{node.name}</span>
+      {node.kind !== 'provider' && <FavStar provider={node.provider} id={node.id} />}
       {sub && <span className="tv-vod-row__sub">{sub}</span>}
       {node.kind !== 'item' && <span className="tv-vod-row__chev">›</span>}
     </div>
@@ -572,7 +606,10 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
       </div>
       <div className="tv-vod-card__body">
         {video?.seriesTitle && <div className="tv-vod-card__eyebrow">{video.seriesTitle}</div>}
-        <div className="tv-vod-card__title">{item.name}</div>
+        <div className="tv-vod-card__title">
+          {item.name}
+          <FavStar provider={item.provider} id={item.id} />
+        </div>
         {meta?.originalTitle && <div className="tv-vod-card__orig">{meta.originalTitle}</div>}
         <div className="tv-vod-card__meta">
           {video?.year && <span>{video.year}</span>}

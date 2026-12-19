@@ -24,22 +24,38 @@ import { NumberEntry, VideoStatus } from './components/Overlays';
 import { TransportBar, type TransportKind } from './components/TransportBar';
 import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
-import { VodPanel, type VodNav } from './components/VodPanel';
+import { VodPanel, deepLinkNav, type VodNav } from './components/VodPanel';
 import { setVodShowPaid } from './vod';
 import { BookmarksPanel, type BookmarksNav } from './components/BookmarksPanel';
 import { ResumeDialog, type ResumeChoice } from './components/ResumeDialog';
+import { FavoritesPanel, type FavoritesNav } from './components/FavoritesPanel';
+import { UpNextCard } from './components/UpNextCard';
+import { useTvUpNext } from './useTvUpNext';
 import { useTvBookmarks } from './useTvBookmarks';
+import { currentOf, rememberContext, treeQueue, type UpNextSource } from '@/lib/upNext';
+import {
+  acknowledgeEpisode,
+  loadFavorites,
+  markFavoriteSeen,
+  removeFavorite as removeSeriesFavorite,
+  toggleFavorite as toggleSeriesFavorite,
+  useNewEpisodes,
+  type Favorite,
+  type NewEpisode,
+} from '@/lib/favorites';
 import { episodeLabel, findBookmark, headline, removeBookmark, type Bookmark } from '@/lib/bookmarks';
 import { parseVodMeta } from '@/lib/vodMeta';
-import { episodeTag, durationLabel, type VodVideo } from './vod';
+import { episodeTag, durationLabel, type VodCategoryNode, type VodVideo } from './vod';
 import type { RecordingItem } from '@/lib/recordings';
 import type { NativeTracks } from '@/lib/nativePlayer';
 import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'resume' | 'settings' | 'number' | 'context';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context';
 
+/** The favourites (and with them "Neu" in the menu) are loaded this long after the start. */
+const FAVORITES_DELAY_MS = 30_000;
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
 const TOAST_MS = 2600;
@@ -86,7 +102,10 @@ export default function TvApp() {
   const vodStore = useRef<VodNav | null>(null);
   const bookmarksStore = useRef<BookmarksNav>({ provider: null, sel: 0 });
   /** The list the current video was started from: Back returns there. */
-  const videoOrigin = useRef<'vod' | 'bookmarks'>('vod');
+  const favoritesStore = useRef<FavoritesNav>({ provider: null, sel: 0 });
+  const videoOrigin = useRef<'vod' | 'bookmarks' | 'favorites'>('vod');
+  /** What follows the episode that plays: set when an episode starts, asked once while it runs. */
+  const upNextSource = useRef<UpNextSource | null>(null);
   const [resume, setResume] = useState<{ item: VodVideo; detail?: string } | null>(null);
   const fromStart = useRef(false);
 
@@ -194,6 +213,19 @@ export default function TvApp() {
 
   const current = playback.state.channel;
   useTvBookmarks(backend, playback.state, fromStart);
+  const upNext = useTvUpNext(
+    backend,
+    playback.state.vod ? `${playback.state.vod.provider}:${playback.state.vod.id}` : null,
+    playback.state.status === 'playing',
+    upNextSource
+  );
+  /** Favourite series with an unseen episode (also starts the background lookup of favourites). */
+  const hasNewEpisodes = useNewEpisodes(false).length > 0;
+  // Asking every provider for its favourites is slow: not while the TV is still starting up.
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadFavorites(), FAVORITES_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   /** Catchup, recording or event: everything that is not the live picture of a channel. */
   const nonLive = !!(
@@ -380,6 +412,12 @@ export default function TvApp() {
       (playback.state.catchup || playback.state.recording || playback.state.event || playback.state.vod) &&
       playback.state.channel
     ) {
+      // Binge watching: the next episode starts by itself, unless the viewer said no.
+      const next = playback.state.vod ? upNext.take() : null;
+      if (next) {
+        next.start();
+        return;
+      }
       void playback.playChannel(playback.state.channel);
       if (playback.state.vod) setLayer(videoOrigin.current);
     }
@@ -422,9 +460,16 @@ export default function TvApp() {
     [closeLayer, playEvent, showToast]
   );
 
+  /**
+   * Plays a video. parents = the folders it is in (nearest first), when known: the episode after it is
+   * then found and offered shortly before the end.
+   */
   const startVideo = useCallback(
-    (item: VodVideo) => {
+    (item: VodVideo, parents?: string[]) => {
       closeLayer();
+      if (parents?.length) rememberContext(item.provider, item.id, parents);
+      acknowledgeEpisode(item.provider, item.id);
+      upNextSource.current = treeQueue(currentOf(item), parents, (next, nextParents) => startVideo(next, nextParents));
       void playVod(item);
       showToast(`VOD: ${item.name}`, 4000);
     },
@@ -432,10 +477,63 @@ export default function TvApp() {
   );
 
   /** OK on a video plays it; a started one continues where it stopped (useTvBookmarks). */
-  const openVideo = (item: VodVideo, origin: 'vod' | 'bookmarks') => {
+  const openVideo = (item: VodVideo, origin: 'vod' | 'bookmarks' | 'favorites', parents?: string[]) => {
     videoOrigin.current = origin;
     fromStart.current = false;
-    startVideo(item);
+    startVideo(item, parents);
+  };
+
+  /** A new episode of a favourite series (Bookmarks lane, Favorites). */
+  const openNew = (n: NewEpisode, origin: 'bookmarks' | 'favorites') =>
+    openVideo(
+      {
+        kind: 'item',
+        key: `v:${n.id}`,
+        provider: n.provider,
+        id: n.id,
+        name: n.title,
+        logo: n.image,
+        description: n.description,
+        durationSeconds: n.durationSeconds,
+        season: n.season,
+        episode: n.episode,
+        seriesTitle: n.seriesTitle,
+        genres: [],
+        cast: [],
+        paid: false,
+        free: false,
+        meta: parseVodMeta({}),
+      },
+      origin,
+      n.parents
+    );
+
+  /** A favourite series opens in the VOD tree, on the series itself. */
+  const openFavoriteNode = (f: Favorite) => {
+    vodStore.current = deepLinkNav(catalog.providers, f.provider, f.id, f.seriesTitle ?? f.title ?? f.id);
+    setLayer('vod');
+  };
+
+  /** Long OK in the VOD tree: favourite or not. */
+  const toggleVodFavorite = (node: VodCategoryNode | VodVideo) => {
+    const video = node.kind === 'item' ? node : null;
+    toggleSeriesFavorite({
+      provider: node.provider,
+      id: node.id,
+      type: video?.episode ? 'CLIP' : 'PROGRAM',
+      title: node.name,
+      seriesTitle: video ? video.seriesTitle : node.name,
+      image: node.logo,
+    })
+      .then((on) => showToast(on ? `${node.name} zu Favoriten hinzugefügt` : `${node.name} aus Favoriten entfernt`))
+      .catch((e) => showToast((e as Error).message));
+  };
+
+  const removeVodFavorite = (f: Favorite) => {
+    const name = f.seriesTitle ?? f.title ?? f.id;
+    removeSeriesFavorite(f.provider, f.id)
+      .then(() => showToast(`${name} aus Favoriten entfernt`))
+      .catch((e) => showToast((e as Error).message));
   };
 
   /** Long OK: only a started title has options. */
@@ -502,6 +600,9 @@ export default function TvApp() {
         case 'bookmarks':
           setLayer('bookmarks');
           break;
+        case 'favs':
+          setLayer('favorites');
+          break;
         case 'settings':
           setLayer('settings');
           break;
@@ -560,6 +661,17 @@ export default function TvApp() {
             return true;
           default:
             transport.cancel();
+        }
+      }
+      // The next-episode card is on screen: OK starts it now, Down cancels the automatic start.
+      if (upNext.visible && playback.state.vod) {
+        if (e.key === 'ok') {
+          upNext.take()?.start();
+          return true;
+        }
+        if (e.key === 'down') {
+          upNext.dismiss();
+          return true;
         }
       }
       switch (e.key) {
@@ -841,7 +953,7 @@ export default function TvApp() {
         />
       )}
 
-      {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} />}
+      {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} fresh={hasNewEpisodes} />}
 
       {layer === 'events' && (
         <EventsPanel
@@ -866,8 +978,9 @@ export default function TvApp() {
         <VodPanel
           providers={catalog.providers}
           store={vodStore}
-          onPlay={(item) => openVideo(item, 'vod')}
+          onPlay={(item, parents) => openVideo(item, 'vod', parents)}
           onOptions={(item) => openOptions(item, 'vod')}
+          onFavorite={toggleVodFavorite}
           onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
         />
@@ -879,6 +992,23 @@ export default function TvApp() {
           store={bookmarksStore}
           onOpen={(b) => openVideo(bookmarkVideo(b), 'bookmarks')}
           onOptions={(b) => openOptions(bookmarkVideo(b), 'bookmarks', episodeLabel(b) || undefined)}
+          onOpenNew={(n) => openNew(n, 'bookmarks')}
+          onSeenNew={(n) => {
+            markFavoriteSeen(n.provider, n.favoriteId);
+            showToast(`${n.seriesTitle ?? n.title}: als gesehen markiert`);
+          }}
+          onMainMenu={() => setLayer('main')}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'favorites' && (
+        <FavoritesPanel
+          providers={catalog.providers}
+          store={favoritesStore}
+          onOpenNew={(n) => openNew(n, 'favorites')}
+          onOpenNode={openFavoriteNode}
+          onRemove={removeVodFavorite}
           onMainMenu={() => setLayer('main')}
           onClose={closeLayer}
         />
@@ -906,6 +1036,10 @@ export default function TvApp() {
             closeLayer();
           }}
         />
+      )}
+
+      {upNext.visible && upNext.entry && upNext.secondsLeft !== null && layer === 'none' && (
+        <UpNextCard entry={upNext.entry} secondsLeft={upNext.secondsLeft} raised={bannerOn} />
       )}
 
       {toast && <div className="tv-toast">{toast}</div>}

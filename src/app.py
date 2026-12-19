@@ -569,6 +569,7 @@ def _env_override_warnings(submitted: Dict[str, Any]) -> list:
 @app.route("/recordings", methods=["GET"])
 @app.route("/events", methods=["GET"])
 @app.route("/bookmarks", methods=["GET"])
+@app.route("/favorites", methods=["GET"])
 def spa_index():
     return render_template("spa.html")
 
@@ -1211,6 +1212,54 @@ def api_save_bookmark(provider, content_id):
 @app.route("/api/bookmarks/<provider>/<content_id>", methods=["DELETE"])
 def api_delete_bookmark(provider, content_id):
     get_ultimate_backend_client().delete_bookmark(
+        _rec_provider(provider), _bookmark_id(content_id)
+    )
+    return "", 204
+
+
+# ---------------------------------------------------------------------------
+# Favorites proxy (Ultimate Backend: saved series and titles)
+# ---------------------------------------------------------------------------
+_FAVORITE_TYPES = {"PROGRAM", "CLIP"}
+
+
+@app.route("/api/favorites", methods=["GET"])
+def api_list_favorites():
+    data = get_ultimate_backend_client().list_favorites()
+    data = data if isinstance(data, dict) else {}
+    errors = data.get("errors")
+    return jsonify(
+        {
+            "favorites": data.get("favorites") or [],
+            # Names only: the upstream texts can contain hostnames.
+            "failed": sorted(errors) if isinstance(errors, dict) else [],
+        }
+    )
+
+
+@app.route("/api/favorites/<provider>/<content_id>", methods=["POST"])
+def api_add_favorite(provider, content_id):
+    data = _json_body()
+    favorite_type = str(data.get("favorite_type") or "PROGRAM").upper()
+    if favorite_type not in _FAVORITE_TYPES:
+        raise ClientError("favorite_type must be PROGRAM or CLIP")
+    body: Dict[str, Any] = {"favorite_type": favorite_type}
+    for field in ("title", "series_title"):
+        value = data.get(field)
+        if isinstance(value, str) and value:
+            body[field] = value[:255]
+    thumb = data.get("thumbnail_url")
+    if isinstance(thumb, str) and thumb.startswith(("http://", "https://")):
+        body["thumbnail_url"] = thumb[:2048]
+    result = get_ultimate_backend_client().add_favorite(
+        _rec_provider(provider), _bookmark_id(content_id), body
+    )
+    return jsonify(result if isinstance(result, dict) else {})
+
+
+@app.route("/api/favorites/<provider>/<content_id>", methods=["DELETE"])
+def api_remove_favorite(provider, content_id):
+    get_ultimate_backend_client().remove_favorite(
         _rec_provider(provider), _bookmark_id(content_id)
     )
     return "", 204

@@ -6,6 +6,8 @@ import { isNative } from '@/lib/platform';
 import { playNative } from '@/lib/nativePlayer';
 import { trackProgress } from '@/lib/trackProgress';
 import type { BookmarkTarget } from '@/lib/bookmarks';
+import { upNextCountdown, type UpNextEntry, type UpNextSource } from '@/lib/upNext';
+import { UpNextCard } from '@/components/vod/UpNextCard';
 import {
   START_AT_WINDOW_START_MS,
   clampToRange,
@@ -31,6 +33,8 @@ export interface PlayerState {
   startAtWindowStart?: boolean;
   /** VOD title: resume at the saved position and keep saving it (web player only). */
   bookmark?: BookmarkTarget;
+  /** VOD episode: what plays after it. Asked once, shortly after the start; the card shows before the end. */
+  upNext?: UpNextSource;
 }
 
 export interface TimeshiftSource {
@@ -529,6 +533,64 @@ export function FloatingPlayer({ state, onClose }: Props) {
     void video.play().catch(() => {});
   };
 
+  // Binge watching: the next episode is looked up once the video runs; the card shows during the last
+  // seconds and counts down to the end, when the next one starts by itself.
+  const [upNext, setUpNext] = useState<UpNextEntry | null>(null);
+  const [upLeft, setUpLeft] = useState<number | null>(null);
+  const upNextRef = useRef<UpNextEntry | null>(null);
+  const upDismissed = useRef(false);
+
+  useEffect(() => {
+    upNextRef.current = null;
+    upDismissed.current = false;
+    setUpNext(null);
+    setUpLeft(null);
+    const video = videoRef.current;
+    const source = state?.upNext;
+    if (native || !video || !source) return;
+    let cancelled = false;
+    let asked = false;
+    const onTime = () => {
+      if (!asked && video.currentTime >= 5) {
+        asked = true;
+        source()
+          .then((entry) => {
+            if (cancelled || !entry) return;
+            upNextRef.current = entry;
+            setUpNext(entry);
+          })
+          .catch(() => undefined); // nothing follows
+      }
+      setUpLeft(upNextRef.current && !upDismissed.current ? upNextCountdown(video.currentTime, video.duration) : null);
+    };
+    const onEnded = () => {
+      const entry = upNextRef.current;
+      if (entry && !upDismissed.current) {
+        upDismissed.current = true;
+        entry.start();
+      }
+    };
+    video.addEventListener('timeupdate', onTime);
+    video.addEventListener('ended', onEnded);
+    return () => {
+      cancelled = true;
+      video.removeEventListener('timeupdate', onTime);
+      video.removeEventListener('ended', onEnded);
+    };
+  }, [state, native]);
+
+  const startUpNext = () => {
+    const entry = upNextRef.current;
+    if (!entry) return;
+    upDismissed.current = true;
+    setUpLeft(null);
+    entry.start();
+  };
+  const dismissUpNext = () => {
+    upDismissed.current = true;
+    setUpLeft(null);
+  };
+
   if (native) return null;
 
   return (
@@ -571,7 +633,12 @@ export function FloatingPlayer({ state, onClose }: Props) {
               minimized ? 'player-content player-content--hidden' : 'player-content'
             }
           >
-            <video ref={videoRef} id="floating-video" controls playsInline />
+            <div className="player-video">
+              <video ref={videoRef} id="floating-video" controls playsInline />
+              {upNext && upLeft !== null && (
+                <UpNextCard entry={upNext} secondsLeft={upLeft} onStart={startUpNext} onDismiss={dismissUpNext} />
+              )}
+            </div>
             {state.timeshift && tsReady && (
               <div className="player-timeshift" role="group" aria-label="Timeshift">
                 <button type="button" onClick={() => seekBy(-300)} disabled={tsBusy} title="5 Minuten zurück">

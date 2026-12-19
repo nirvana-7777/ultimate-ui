@@ -9,6 +9,7 @@ import { VodPage } from './pages/VodPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { EventsPage } from './pages/EventsPage';
 import { BookmarksPage } from './pages/BookmarksPage';
+import { FavoritesPage } from './pages/FavoritesPage';
 import { ThemeProvider } from './hooks/useTheme';
 import { ToastProvider } from './lib/toast';
 
@@ -22,6 +23,7 @@ export default function App() {
             <Route path="/events" element={<EventsPage />} />
             <Route path="/vod" element={<VodPage />} />
             <Route path="/bookmarks" element={<BookmarksPage />} />
+            <Route path="/favorites" element={<FavoritesPage />} />
             <Route path="/recordings" element={<RecordingsPage />} />
             <Route path="/config" element={<ConfigPage />} />
             <Route path="/providers" element={<ProvidersPage />} />
