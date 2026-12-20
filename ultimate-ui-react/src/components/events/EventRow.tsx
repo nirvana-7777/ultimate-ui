@@ -1,17 +1,19 @@
 import { memo, useState } from 'react';
 import { formatDuration } from '@/lib/vod';
 import { EVENT_STATE_LABEL, formatEventTime, type EventItem, type EventState } from '@/lib/events';
+import type { ProviderInfo } from '@/lib/providerInfo';
+import { ProviderMark } from '@/components/ui/ProviderMark';
 
 interface Props {
   item: EventItem;
   state: EventState;
-  providerLabel: string;
+  provider: ProviderInfo;
   timezone: string;
   busy: boolean;
   onPlay: (item: EventItem) => void;
 }
 
-export const EventRow = memo(function EventRow({ item, state, providerLabel, timezone, busy, onPlay }: Props) {
+export const EventRow = memo(function EventRow({ item, state, provider, timezone, busy, onPlay }: Props) {
   const [broken, setBroken] = useState(false);
   const when = formatEventTime(item.start, item.end, timezone);
   const meta = [item.channel, when, formatDuration(item.durationMinutes ? item.durationMinutes * 60 : undefined), item.genre].filter(
@@ -38,7 +40,9 @@ export const EventRow = memo(function EventRow({ item, state, providerLabel, tim
         </div>
         {item.subtitle && <div className="rec-sub">{item.subtitle}</div>}
         <div className="rec-meta">
-          <span className="vod-chip">{providerLabel}</span>
+          <span className="vod-chip">
+            <ProviderMark provider={provider} />
+          </span>
           {meta.map((m) => (
             <span key={m}>{m}</span>
           ))}

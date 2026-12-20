@@ -4,9 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="binge and favorites">
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/verify-build.sh" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/verify-build.sh" afterDir="false" />
-    </list>
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="favorites provider logos" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -80,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00235" summary="epg details">
-      <option name="closed" value="true" />
-      <created>1796200569027</created>
-      <option name="number" value="00235" />
-      <option name="presentableId" value="LOCAL-00235" />
-      <option name="project" value="LOCAL" />
-      <updated>1796200569027</updated>
-    </task>
-    <task id="LOCAL-00236" summary="epg details">
-      <option name="closed" value="true" />
-      <created>1796201439746</created>
-      <option name="number" value="00236" />
-      <option name="presentableId" value="LOCAL-00236" />
-      <option name="project" value="LOCAL" />
-      <updated>1796201439746</updated>
     </task>
     <task id="LOCAL-00237" summary="epg details">
       <option name="closed" value="true" />
@@ -473,14 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797705873330</updated>
     </task>
-    <option name="localTasksCounter" value="284" />
+    <task id="LOCAL-00284" summary="binge and favorites">
+      <option name="closed" value="true" />
+      <created>1797706370405</created>
+      <option name="number" value="00284" />
+      <option name="presentableId" value="LOCAL-00284" />
+      <option name="project" value="LOCAL" />
+      <updated>1797706370405</updated>
+    </task>
+    <task id="LOCAL-00285" summary="favorites provider logos">
+      <option name="closed" value="true" />
+      <created>1797711936633</created>
+      <option name="number" value="00285" />
+      <option name="presentableId" value="LOCAL-00285" />
+      <option name="project" value="LOCAL" />
+      <updated>1797711936633</updated>
+    </task>
+    <option name="localTasksCounter" value="286" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add events" />
     <MESSAGE value="playback controls" />
     <MESSAGE value="add vod" />
     <MESSAGE value="filter extra paid" />
@@ -505,6 +502,7 @@
     <MESSAGE value="add logos" />
     <MESSAGE value="gradle version" />
     <MESSAGE value="binge and favorites" />
-    <option name="LAST_COMMIT_MESSAGE" value="binge and favorites" />
+    <MESSAGE value="favorites provider logos" />
+    <option name="LAST_COMMIT_MESSAGE" value="favorites provider logos" />
   </component>
 </project>

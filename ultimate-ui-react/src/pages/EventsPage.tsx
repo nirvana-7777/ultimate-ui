@@ -9,6 +9,7 @@ import { EventRow } from '@/components/events/EventRow';
 import { ColumnState } from '@/components/epg/ColumnState';
 import { FloatingPlayer, type PlayerState } from '@/components/epg/FloatingPlayer';
 import { useToast } from '@/lib/toast';
+import { useProviderInfo } from '@/lib/providerInfo';
 
 type Filter = 'all' | 'live' | 'upcoming';
 const FILTERS: { key: Filter; label: string }[] = [
@@ -52,6 +53,7 @@ export function EventsPage() {
   }, [q]);
 
   const providers = useRecordingProviders();
+  const providerInfo = useProviderInfo();
   const events = useEvents(provider, providers.providers, !providers.loading);
 
   useEffect(() => {
@@ -200,7 +202,7 @@ export function EventsPage() {
                   key={item.key}
                   item={item}
                   state={state}
-                  providerLabel={labelOf(item.provider)}
+                  provider={providerInfo(item.provider)}
                   timezone={timezone}
                   busy={busyKey === item.key}
                   onPlay={play}

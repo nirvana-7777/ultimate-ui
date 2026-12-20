@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useEpisodePlayer } from '@/hooks/useEpisodePlayer';
@@ -5,6 +6,8 @@ import { ColumnState } from '@/components/epg/ColumnState';
 import { FloatingPlayer } from '@/components/epg/FloatingPlayer';
 import { ProgressLine } from '@/components/vod/ProgressLine';
 import { useToast } from '@/lib/toast';
+import { ProviderMark } from '@/components/ui/ProviderMark';
+import { useProviderInfo, type ProviderInfo } from '@/lib/providerInfo';
 import { treeQueue } from '@/lib/upNext';
 import { markFavoriteSeen, useNewEpisodes, type NewEpisode } from '@/lib/favorites';
 import {
@@ -26,6 +29,7 @@ export function BookmarksPage() {
   const provider = params.get('provider');
   const { player, play, close, playEpisode, playNew } = useEpisodePlayer();
   const { showToast } = useToast();
+  const providerInfo = useProviderInfo();
 
   useEffect(() => {
     void loadBookmarks(true);
@@ -42,9 +46,9 @@ export function BookmarksPage() {
   const list = provider ? items.filter((b) => b.provider === provider) : items;
   const fresh = useNewEpisodes().filter((n) => !provider || n.provider === provider);
 
-  const chip = (value: string | null, label: string, count: number) => (
+  const chip = (value: string | null, label: ReactNode, count: number) => (
     <button
-      key={label}
+      key={value ?? 'all'}
       className={`btn-date ${provider === value ? 'active' : ''}`}
       aria-pressed={provider === value}
       onClick={() => setParams(value ? { provider: value } : {}, { replace: true })}
@@ -74,7 +78,7 @@ export function BookmarksPage() {
     <div className="vod-page">
       <div className="vod-toolbar" role="group" aria-label="Provider">
         {chip(null, 'Alle', items.length)}
-        {counts.map(([p, n]) => chip(p, p, n))}
+        {counts.map(([p, n]) => chip(p, <ProviderMark provider={providerInfo(p)} withName />, n))}
       </div>
       <div className="vod-scroll">
         {failed.length > 0 && <p className="vod-count">Nicht erreichbar: {failed.join(', ')}</p>}
@@ -104,7 +108,7 @@ export function BookmarksPage() {
                 <h3 className="bm-section">Neue Folgen deiner Favoriten</h3>
                 <div className="bm-grid">
                   {fresh.map((n) => (
-                    <NewCard key={`${n.provider}:${n.id}`} n={n} onPlay={playNew} />
+                    <NewCard key={`${n.provider}:${n.id}`} n={n} provider={providerInfo(n.provider)} onPlay={playNew} />
                   ))}
                 </div>
               </section>
@@ -114,7 +118,7 @@ export function BookmarksPage() {
                 {fresh.length > 0 && <h3 className="bm-section">Weiterschauen</h3>}
                 <div className="bm-grid">
                   {list.map((b) => (
-                    <Card key={`${b.provider}:${b.id}`} b={b} onPlay={resume} onRemove={remove} />
+                    <Card key={`${b.provider}:${b.id}`} b={b} provider={providerInfo(b.provider)} onPlay={resume} onRemove={remove} />
                   ))}
                 </div>
               </section>
@@ -129,10 +133,12 @@ export function BookmarksPage() {
 
 function Card({
   b,
+  provider,
   onPlay,
   onRemove,
 }: {
   b: Bookmark;
+  provider: ProviderInfo;
   onPlay: (b: Bookmark, fromStart?: boolean) => void;
   onRemove: (b: Bookmark) => void;
 }) {
@@ -179,7 +185,7 @@ function Card({
       <span className="vod-card-title">{title}</span>
       {sub && <span className="vod-card-sub">{sub}</span>}
       <span className="vod-card-sub">
-        {remainingLabel(b)} · {b.provider}
+        {remainingLabel(b)} · <ProviderMark provider={provider} />
       </span>
       <span className="bm-actions">
         <button onClick={() => onPlay(b, true)}>Von vorn</button>
@@ -190,7 +196,7 @@ function Card({
 }
 
 /** A new episode of a favourite series: starts it, or is marked as seen without playing. */
-function NewCard({ n, onPlay }: { n: NewEpisode; onPlay: (n: NewEpisode) => void }) {
+function NewCard({ n, provider, onPlay }: { n: NewEpisode; provider: ProviderInfo; onPlay: (n: NewEpisode) => void }) {
   const [broken, setBroken] = useState(false);
   const title = n.seriesTitle ?? n.title;
   const tag = n.season && n.episode ? `S${String(n.season).padStart(2, '0')}E${String(n.episode).padStart(2, '0')}` : undefined;
@@ -211,7 +217,9 @@ function NewCard({ n, onPlay }: { n: NewEpisode; onPlay: (n: NewEpisode) => void
       </button>
       <span className="vod-card-title">{title}</span>
       <span className="vod-card-sub">{[tag, n.seriesTitle ? n.title : undefined].filter(Boolean).join(' · ')}</span>
-      <span className="vod-card-sub">{n.provider}</span>
+      <span className="vod-card-sub">
+        <ProviderMark provider={provider} />
+      </span>
       <span className="bm-actions">
         <button onClick={() => markFavoriteSeen(n.provider, n.favoriteId)}>Gesehen</button>
       </span>

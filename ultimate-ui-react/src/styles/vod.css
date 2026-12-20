@@ -313,3 +313,12 @@
 }
 .bm-section { margin: 4px 0 10px; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
 .bm-section:not(:first-child) { margin-top: 22px; }
+
+/* Provider logo: as tall as the text around it (chips, sub lines, filters). */
+.provider-mark { display: inline-flex; align-items: center; gap: 0.4em; vertical-align: middle; min-width: 0; }
+.provider-logo { height: 1.3em; width: auto; max-width: 6em; object-fit: contain; display: block; }
+.provider-name { white-space: nowrap; }
+/* In a chip the logo sits in the pill instead of the name; keep the pill slim. */
+.vod-chip .provider-logo { height: 1.15em; }
+.vod-chip:has(.provider-logo) { padding-block: 1px; }
+.btn-date .provider-logo { height: 1.2em; }

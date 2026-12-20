@@ -1,9 +1,12 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ColumnState } from '@/components/epg/ColumnState';
 import { FloatingPlayer } from '@/components/epg/FloatingPlayer';
 import { useEpisodePlayer } from '@/hooks/useEpisodePlayer';
 import { useToast } from '@/lib/toast';
+import { ProviderMark } from '@/components/ui/ProviderMark';
+import { useProviderInfo, type ProviderInfo } from '@/lib/providerInfo';
 import {
   loadFavorites,
   markFavoriteSeen,
@@ -23,6 +26,7 @@ export function FavoritesPage() {
   const navigate = useNavigate();
   const { player, close, playNew } = useEpisodePlayer();
   const { showToast } = useToast();
+  const providerInfo = useProviderInfo();
 
   useEffect(() => {
     void loadFavorites(true);
@@ -46,9 +50,9 @@ export function FavoritesPage() {
     [items, provider, newById]
   );
 
-  const chip = (value: string | null, label: string, count: number) => (
+  const chip = (value: string | null, label: ReactNode, count: number) => (
     <button
-      key={label}
+      key={value ?? 'all'}
       className={`btn-date ${provider === value ? 'active' : ''}`}
       aria-pressed={provider === value}
       onClick={() => setParams(value ? { provider: value } : {}, { replace: true })}
@@ -68,7 +72,7 @@ export function FavoritesPage() {
     <div className="vod-page">
       <div className="vod-toolbar" role="group" aria-label="Provider">
         {chip(null, 'Alle', items.length)}
-        {counts.map(([p, n]) => chip(p, p, n))}
+        {counts.map(([p, n]) => chip(p, <ProviderMark provider={providerInfo(p)} withName />, n))}
       </div>
       <div className="vod-scroll">
         {failed.length > 0 && <p className="vod-count">Nicht erreichbar: {failed.join(', ')}</p>}
@@ -97,6 +101,7 @@ export function FavoritesPage() {
               <FavoriteCard
                 key={`${f.provider}:${f.id}`}
                 f={f}
+                provider={providerInfo(f.provider)}
                 news={newById.get(`${f.provider}\u0000${f.id}`)}
                 onOpen={open}
                 onRemove={remove}
@@ -112,11 +117,13 @@ export function FavoritesPage() {
 
 function FavoriteCard({
   f,
+  provider,
   news,
   onOpen,
   onRemove,
 }: {
   f: Favorite;
+  provider: ProviderInfo;
   news?: NewEpisode;
   onOpen: (f: Favorite, news?: NewEpisode) => void;
   onRemove: (f: Favorite) => void;
@@ -142,7 +149,9 @@ function FavoriteCard({
       </button>
       <span className="vod-card-title">{title}</span>
       {news && <span className="vod-card-sub">{[tag, news.title].filter(Boolean).join(' · ')}</span>}
-      <span className="vod-card-sub">{f.provider}</span>
+      <span className="vod-card-sub">
+        <ProviderMark provider={provider} />
+      </span>
       <span className="bm-actions">
         {news && <button onClick={() => markFavoriteSeen(f.provider, f.id)}>Gesehen</button>}
         <button onClick={() => onRemove(f)}>Entfernen</button>

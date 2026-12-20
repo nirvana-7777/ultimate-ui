@@ -206,6 +206,8 @@ export const recordingBackend = (source: RecordingSource): RecordingBackend =>
 export interface RecordingProvider {
   key: string;
   label: string;
+  /** Provider logo (backend field "logo"); not every provider has one. */
+  logo?: string;
 }
 
 /** Providers of the Ultimate Backend (same list the EPG tab uses). Empty on failure. */
@@ -217,6 +219,7 @@ export async function loadRecordingProviders(): Promise<RecordingProvider[]> {
       .map((p) => ({
         key: String(p.name ?? p.id ?? ''),
         label: String(p.label || p.name || `Provider ${p.id}`),
+        logo: typeof p.logo === 'string' && p.logo.trim() ? p.logo.trim() : undefined,
       }))
       .filter((p) => p.key);
   } catch {
