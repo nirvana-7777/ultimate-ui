@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="web provider logos" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="rtl artwork" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,14 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00238" summary="epg details">
-      <option name="closed" value="true" />
-      <created>1796202669556</created>
-      <option name="number" value="00238" />
-      <option name="presentableId" value="LOCAL-00238" />
-      <option name="project" value="LOCAL" />
-      <updated>1796202669556</updated>
     </task>
     <task id="LOCAL-00239" summary="epg details">
       <option name="closed" value="true" />
@@ -471,14 +463,21 @@
       <option name="project" value="LOCAL" />
       <updated>1797750254274</updated>
     </task>
-    <option name="localTasksCounter" value="287" />
+    <task id="LOCAL-00287" summary="rtl artwork">
+      <option name="closed" value="true" />
+      <created>1797851770438</created>
+      <option name="number" value="00287" />
+      <option name="presentableId" value="LOCAL-00287" />
+      <option name="project" value="LOCAL" />
+      <updated>1797851770438</updated>
+    </task>
+    <option name="localTasksCounter" value="288" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add vod" />
     <MESSAGE value="filter extra paid" />
     <MESSAGE value="vod no stop" />
     <MESSAGE value="vod details" />
@@ -503,6 +502,7 @@
     <MESSAGE value="binge and favorites" />
     <MESSAGE value="favorites provider logos" />
     <MESSAGE value="web provider logos" />
-    <option name="LAST_COMMIT_MESSAGE" value="web provider logos" />
+    <MESSAGE value="rtl artwork" />
+    <option name="LAST_COMMIT_MESSAGE" value="rtl artwork" />
   </component>
 </project>

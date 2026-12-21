@@ -46,6 +46,8 @@ export function TvImage({ url, widthRem, minPx = 0, className, alt = '', cache =
       src={shown}
       alt={alt}
       decoding="async"
+      // Like the web views: some image CDNs refuse requests that carry the app's origin as referrer.
+      referrerPolicy="no-referrer"
       onLoad={onLoad ? (e) => onLoad(e.currentTarget) : undefined}
       onError={() => {
         if (!original && src !== url) setOriginal(true);

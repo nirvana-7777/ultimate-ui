@@ -52,6 +52,8 @@ export function sizedImageUrl(url: string | undefined, targetWidth: number): str
       : { key: part.slice(0, eq).toLowerCase(), value: part.slice(eq + 1) };
   });
   const keys = new Set(entries.map((e) => e.key));
+  // Signed URL (RTL+ and friends): changing the size would invalidate the signature.
+  if (keys.has('hash')) return url;
   const valueOf = (k: string) => entries.find((e) => e.key === k)?.value;
   const width = Math.min(Math.max(Math.round(targetWidth), 16), MAX_WIDTH);
 
