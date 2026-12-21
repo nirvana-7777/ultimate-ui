@@ -31,6 +31,7 @@ export interface VodCategoryNode {
   logo?: string;
   description?: string;
   childCount?: number;
+  clearlogo?: string;
 }
 
 /** A playable leaf: movie, episode, documentary ... */
@@ -118,6 +119,7 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
       logo: str(pick(raw, 'logo_url', 'LogoUrl')),
       description: str(pick(raw, 'description', 'Description')),
       childCount: num(raw.child_count),
+      clearlogo: str(raw.images?.clearlogo),
     };
   }
 
@@ -299,6 +301,23 @@ export function loadVodPage(ref: NodeRef, cursor: string | null = null): Promise
 export function cachedVodPage(ref: NodeRef): VodPageResult | null {
   const hit = pages.get(`${refKey(ref)}\u0000`);
   return hit && Date.now() - hit.at < PAGE_TTL_MS ? hit.page : null;
+}
+
+/**
+ * Some providers (RTL+) wrap a movie in a folder of its own. Such a folder behaves like the movie:
+ * this looks inside and remembers the answer. Seasons and series are never unwrapped.
+ */
+const singles = new Map<string, VodVideo | null>();
+export const singleOf = (node: VodCategoryNode): VodVideo | null => singles.get(`${node.provider}/${node.key}`) ?? null;
+
+export async function peekSingle(node: VodCategoryNode): Promise<VodVideo | null> {
+  const ref = childRef(node);
+  if (!ref || (node.childCount ?? 1) > 1) return null;
+  const page = await loadVodPage(ref);
+  const only = page.entries.length === 1 && !page.nextCursor ? page.entries[0] : undefined;
+  const movie = only?.kind === 'item' && !only.seriesTitle && !episodeTag(only) ? only : null;
+  singles.set(`${node.provider}/${node.key}`, movie);
+  return movie;
 }
 
 /** Every entry of a node: all pages, newest data first from the cache. A node that never ends stops after maxPages. */

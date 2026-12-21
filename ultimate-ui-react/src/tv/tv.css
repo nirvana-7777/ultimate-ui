@@ -2071,15 +2071,14 @@ html.tv-mode body {
   object-fit: cover;
   border-radius: 0.8rem;
 }
-.tv-vod-card__pic img.tv-vod-card__clearlogo {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  width: 9rem;
+.tv-vod-card img.tv-vod-card__logo {
+  display: inline-block;
+  vertical-align: middle;
+  width: auto;
+  max-width: 18rem;
   height: 4rem;
   object-fit: contain;
-  object-position: right top;
-  filter: drop-shadow(0 0.1rem 0.4rem rgba(0, 0, 0, 0.9));
+  object-position: left center;
 }
 .tv-ctx-poster {
   position: absolute;

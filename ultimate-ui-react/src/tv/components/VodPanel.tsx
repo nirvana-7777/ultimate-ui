@@ -9,6 +9,8 @@ import {
   durationLabel,
   episodeTag,
   loadVodPage,
+  peekSingle,
+  singleOf,
   refKey,
   sortVodEntries,
   type NodeRef,
@@ -340,6 +342,8 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
     setNav((n) => ({ levels: [...n.levels.slice(0, n.focus + 1), child], focus: n.focus + 1 }));
   }, [cur.status, selNode]);
 
+  const selVideo = selNode?.kind === 'item' ? selNode : selNode?.kind === 'category' ? singleOf(selNode) : null;
+
   useRemote((e) => {
     switch (e.key) {
       case 'back':
@@ -358,12 +362,12 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
         break;
       case 'ok':
       case 'playPause':
-        if (selNode?.kind === 'item') onPlay(selNode, parentsOf(levels, focus));
+        if (selVideo) onPlay(selVideo, parentsOf(levels, focus));
         else if (e.key === 'ok') enter();
         break;
       case 'okLong':
         // A started video has its resume options; everything else can become a favourite.
-        if (selNode?.kind === 'item' && findBookmark(selNode.provider, selNode.id)) onOptions(selNode);
+        if (selVideo && findBookmark(selVideo.provider, selVideo.id)) onOptions(selVideo);
         else if (selNode && selNode.kind !== 'provider') onFavorite(selNode);
         break;
       case 'up':
@@ -577,33 +581,37 @@ function VodRow({ node, index, selected, near }: { node: VodNode; index: number;
 
 /** Large card: picture on the left, title, facts and description on the right. Videos and categories share it. */
 function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategoryNode; index: number; selected: boolean; near: boolean }) {
-  const video = item.kind === 'item' ? item : null;
-  const progress = useProgress(item.provider, item.id);
+  const [single, setSingle] = useState(() => (item.kind === 'category' ? singleOf(item) : null));
+  useEffect(() => {
+    if (!near || item.kind !== 'category') return;
+    let gone = false;
+    peekSingle(item)
+      .then((v) => !gone && setSingle(v))
+      .catch(() => undefined); // stays an ordinary folder
+    return () => {
+      gone = true;
+    };
+  }, [item, near]);
+  const video = item.kind === 'item' ? item : single;
+  const progress = useProgress(item.provider, video?.id ?? item.id);
   const tag = video ? episodeTag(video) : undefined;
   const duration = video ? durationLabel(video.durationSeconds) : undefined;
   const genres = video ? video.genres.slice(0, 3).join(' · ') : '';
   const meta = video?.meta;
+  const logo = meta?.art.clearlogo ?? (item.kind === 'category' ? item.clearlogo : undefined);
   // Second line, like the programme tags of the EPG: origin, picture/sound, how long it stays.
   const facts = meta ? [...meta.countries.slice(0, 2), ...vodTechLabels(meta), tierLabel(meta)].filter(Boolean).join(' · ') : '';
   const avail = meta ? availability(meta) : null;
   // The selected card also tells who made it, in the description that scrolls by itself.
   const credits = meta ? creditText(meta) : '';
-  const text = item.description ?? '';
+  const text = item.description ?? video?.description ?? '';
   const full = selected && credits ? (text ? `${text}\n\n${credits}` : credits) : text;
 
   return (
     <div className={`tv-vod-card ${selected ? 'is-selected' : ''} ${video?.seriesTitle ? 'has-eyebrow' : ''}`} data-idx={index}>
       <div className="tv-vod-card__pic">
-        <Poster url={item.logo} title={item.name} near={near} folder={!video} />
+        <Poster key={video?.logo ?? item.logo} url={video?.logo ?? item.logo} title={item.name} near={near} folder={!video} />
         {video && <ProgressLine percent={progress} />}
-        {selected && near && meta?.art.clearlogo && (
-          <TvImage
-            key={meta.art.clearlogo}
-            url={meta.art.clearlogo}
-            widthRem={9}
-            className="tv-vod-card__clearlogo"
-          />
-        )}
         {tag && <span className="tv-vod-card__chip tv-vod-card__chip--tag">{tag}</span>}
         {duration && <span className="tv-vod-card__chip tv-vod-card__chip--time">{duration}</span>}
         {!video && (
@@ -613,9 +621,18 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
         )}
       </div>
       <div className="tv-vod-card__body">
-        {video?.seriesTitle && <div className="tv-vod-card__eyebrow">{video.seriesTitle}</div>}
+        {video?.seriesTitle && (
+          <div className="tv-vod-card__eyebrow">
+            <LogoOrText url={logo} text={video.seriesTitle} />
+          </div>
+        )}
         <div className="tv-vod-card__title">
-          {item.name}
+          {/* The logo stands for the name of a movie or show; an episode keeps its own title. */}
+          {!video?.seriesTitle && !tag && (video || (item.kind === 'category' && !item.childCount)) ? (
+            <LogoOrText url={logo} text={item.name} />
+          ) : (
+            item.name
+          )}
           <FavStar provider={item.provider} id={item.id} />
         </div>
         {meta?.originalTitle && <div className="tv-vod-card__orig">{meta.originalTitle}</div>}
@@ -627,7 +644,7 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
           {genres && <span className="tv-vod-card__genres">{genres}</span>}
           {video?.free && <span className="tv-tag">Gratis</span>}
           {video?.paid && <span className="tv-tag">Kostenpflichtig</span>}
-          {item.kind === 'category' && item.childCount ? <span>{item.childCount} Einträge</span> : null}
+          {!video && item.kind === 'category' && item.childCount ? <span>{item.childCount} Einträge</span> : null}
         </div>
         {(facts || avail) && (
           <div className="tv-vod-card__facts">
@@ -644,6 +661,13 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
       </div>
     </div>
   );
+}
+
+/** The clearlogo in place of a name; the name itself when there is none or it does not load. */
+function LogoOrText({ url, text }: { url?: string; text: string }) {
+  const [bad, setBad] = useState<string>();
+  if (!url || url === bad) return <>{text}</>;
+  return <TvImage key={url} url={url} widthRem={18} alt={text} className="tv-vod-card__logo" onFail={() => setBad(url)} />;
 }
 
 /**
