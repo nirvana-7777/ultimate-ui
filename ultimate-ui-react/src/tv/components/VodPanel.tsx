@@ -653,13 +653,25 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
 function Poster({ url, title, near, folder = false }: { url?: string; title: string; near: boolean; folder?: boolean }) {
   const [portrait, setPortrait] = useState(false);
   const [failed, setFailed] = useState(false);
+  // TEMPORARY diagnostic, remove once the RTL+ images work.
+  const [size, setSize] = useState('loading');
+  const state = !url ? 'no url' : !near ? 'not near' : failed ? 'FAILED' : size;
+  const debug = (
+    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 5, background: '#000', color: '#ff0', fontSize: '1.2rem', wordBreak: 'break-all' }}>
+      D1 {state} {url?.slice(0, 70)}
+    </div>
+  );
   if (!url || failed || !near) {
     return (
-      <div className="tv-vod-card__ph">{folder ? <FolderIcon /> : <span>{title.trim().charAt(0).toUpperCase()}</span>}</div>
+      <>
+        <div className="tv-vod-card__ph">{folder ? <FolderIcon /> : <span>{title.trim().charAt(0).toUpperCase()}</span>}</div>
+        {debug}
+      </>
     );
   }
   return (
     <>
+      {debug}
       {portrait && (
         <div
           className="tv-vod-card__blur"
@@ -672,7 +684,10 @@ function Poster({ url, title, near, folder = false }: { url?: string; title: str
         widthRem={POSTER_REM}
         minPx={480}
         className={portrait ? 'is-portrait' : ''}
-        onLoad={(img) => setPortrait(img.naturalHeight > img.naturalWidth * 1.1)}
+        onLoad={(img) => {
+          setSize(`ok ${img.naturalWidth}x${img.naturalHeight} shown ${img.clientWidth}x${img.clientHeight}`);
+          setPortrait(img.naturalHeight > img.naturalWidth * 1.1);
+        }}
         onFail={() => setFailed(true)}
       />
     </>

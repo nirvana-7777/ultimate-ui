@@ -126,6 +126,13 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
   if (!genres.length && genre) genres.push(genre);
   const duration = num(raw.duration_seconds) ?? (num(raw.duration_minutes) ? num(raw.duration_minutes)! * 60 : undefined);
 
+  // The series logo counts for every episode: remember it, and lend it to entries that come without.
+  const meta = parseVodMeta(raw);
+  const logoKeys = [`${provider}/${id}`, str(raw.series_title) && `${provider}/series/${str(raw.series_title)}`].filter((k): k is string => !!k);
+  const clearlogo = meta.art.clearlogo ?? logoKeys.map((k) => seriesLogos.get(k)).find(Boolean);
+  if (clearlogo) logoKeys.forEach((k) => seriesLogos.set(k, clearlogo));
+  meta.art.clearlogo = clearlogo;
+
   return {
     kind: 'item',
     key: `v:${id}`,
@@ -149,9 +156,11 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
     seriesId: str(raw.series_id),
     paid: isPaidRaw(raw),
     free: raw.IsFree === true,
-    meta: parseVodMeta(raw),
+    meta,
   };
 }
+
+const seriesLogos = new Map<string, string>();
 
 // ---------------------------------------------------------------- ordering
 
