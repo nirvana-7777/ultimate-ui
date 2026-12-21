@@ -344,6 +344,10 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
 
   const selVideo = selNode?.kind === 'item' ? selNode : selNode?.kind === 'category' ? singleOf(selNode) : null;
 
+  // What is selected right now, for answers that arrive later.
+  const selKey = useRef(selNode?.key);
+  selKey.current = selNode?.key;
+
   useRemote((e) => {
     switch (e.key) {
       case 'back':
@@ -358,7 +362,15 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
         else onMainMenu();
         break;
       case 'right':
-        enter();
+        // A movie has no further level. Not looked into yet? Find out first, enter only if it is a folder.
+        if (selNode?.kind === 'category') {
+          const node = selNode;
+          peekSingle(node)
+            .catch(() => null)
+            .then((movie) => {
+              if (!movie && selKey.current === node.key) enter();
+            });
+        } else enter();
         break;
       case 'ok':
       case 'playPause':
@@ -612,6 +624,9 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
       <div className="tv-vod-card__pic">
         <Poster key={video?.logo ?? item.logo} url={video?.logo ?? item.logo} title={item.name} near={near} folder={!video} />
         {video && <ProgressLine percent={progress} />}
+        {near && logo && video && !video.seriesTitle && !tag && (
+          <TvImage key={logo} url={logo} widthRem={14} className="tv-vod-card__movielogo" />
+        )}
         {tag && <span className="tv-vod-card__chip tv-vod-card__chip--tag">{tag}</span>}
         {duration && <span className="tv-vod-card__chip tv-vod-card__chip--time">{duration}</span>}
         {!video && (
@@ -627,8 +642,8 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
           </div>
         )}
         <div className="tv-vod-card__title">
-          {/* The logo stands for the name of a movie or show; an episode keeps its own title. */}
-          {!video?.seriesTitle && !tag && (video || (item.kind === 'category' && !item.childCount)) ? (
+          {/* The logo stands for the name of a show; movies carry it on the picture, episodes keep their title. */}
+          {!video && item.kind === 'category' && !item.childCount ? (
             <LogoOrText url={logo} text={item.name} />
           ) : (
             item.name

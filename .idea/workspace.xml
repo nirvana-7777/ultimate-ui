@@ -4,11 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="rtl artwork">
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/FloatingPlayer.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/FloatingPlayer.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/vod/VodDetailModal.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/vod/VodDetailModal.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/styles/modals-player.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/styles/modals-player.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="logos">
       <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/VodPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/VodPanel.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
     </list>
@@ -85,22 +81,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00242" summary="bumb tar to 8.0.5">
-      <option name="closed" value="true" />
-      <created>1796215647882</created>
-      <option name="number" value="00242" />
-      <option name="presentableId" value="LOCAL-00242" />
-      <option name="project" value="LOCAL" />
-      <updated>1796215647882</updated>
-    </task>
-    <task id="LOCAL-00243" summary="adapt tv bar">
-      <option name="closed" value="true" />
-      <created>1796217324013</created>
-      <option name="number" value="00243" />
-      <option name="presentableId" value="LOCAL-00243" />
-      <option name="project" value="LOCAL" />
-      <updated>1796217324013</updated>
     </task>
     <task id="LOCAL-00244" summary="adapt tv bar">
       <option name="closed" value="true" />
@@ -478,14 +458,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797861471795</updated>
     </task>
-    <option name="localTasksCounter" value="291" />
+    <task id="LOCAL-00291" summary="rtl artwork">
+      <option name="closed" value="true" />
+      <created>1797875070331</created>
+      <option name="number" value="00291" />
+      <option name="presentableId" value="LOCAL-00291" />
+      <option name="project" value="LOCAL" />
+      <updated>1797875070331</updated>
+    </task>
+    <task id="LOCAL-00292" summary="logos">
+      <option name="closed" value="true" />
+      <created>1797881391410</created>
+      <option name="number" value="00292" />
+      <option name="presentableId" value="LOCAL-00292" />
+      <option name="project" value="LOCAL" />
+      <updated>1797881391410</updated>
+    </task>
+    <option name="localTasksCounter" value="293" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="filter extra paid" />
     <MESSAGE value="vod no stop" />
     <MESSAGE value="vod details" />
     <MESSAGE value="vod season" />
@@ -510,6 +505,7 @@
     <MESSAGE value="favorites provider logos" />
     <MESSAGE value="web provider logos" />
     <MESSAGE value="rtl artwork" />
-    <option name="LAST_COMMIT_MESSAGE" value="rtl artwork" />
+    <MESSAGE value="logos" />
+    <option name="LAST_COMMIT_MESSAGE" value="logos" />
   </component>
 </project>

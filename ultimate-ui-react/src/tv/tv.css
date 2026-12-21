@@ -2090,3 +2090,14 @@ html.tv-mode body {
   border-radius: 1rem;
   box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.6);
 }
+.tv-vod-card__pic img.tv-vod-card__movielogo {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  width: auto;
+  height: auto;
+  max-width: 55%;
+  max-height: 40%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.1rem 0.5rem rgba(0, 0, 0, 0.9));
+}
