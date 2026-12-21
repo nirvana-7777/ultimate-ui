@@ -870,6 +870,7 @@ export default function TvApp() {
       <TransportBar
         visible={nonLive && bannerOn && layer === 'none'}
         kind={transportKind}
+        art={st.vod?.meta?.art}
         title={transportTitle}
         meta={transportMeta}
         channel={st.catchup || st.timeshift ? st.channel : null}

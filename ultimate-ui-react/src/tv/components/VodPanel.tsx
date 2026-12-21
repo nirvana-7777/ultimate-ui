@@ -596,6 +596,14 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
       <div className="tv-vod-card__pic">
         <Poster url={item.logo} title={item.name} near={near} folder={!video} />
         {video && <ProgressLine percent={progress} />}
+        {selected && near && meta?.art.clearlogo && (
+          <TvImage
+            key={meta.art.clearlogo}
+            url={meta.art.clearlogo}
+            widthRem={9}
+            className="tv-vod-card__clearlogo"
+          />
+        )}
         {tag && <span className="tv-vod-card__chip tv-vod-card__chip--tag">{tag}</span>}
         {duration && <span className="tv-vod-card__chip tv-vod-card__chip--time">{duration}</span>}
         {!video && (

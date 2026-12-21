@@ -11,7 +11,16 @@ import type { CreditsSource } from './people';
  * Every field is optional and tolerant: a provider that does not deliver something simply
  * shows nothing for it.
  */
+/** Artwork from the backend's `images` block; only some providers deliver it. */
+export interface VodArt {
+  clearlogo?: string;
+  poster?: string;
+  banner?: string;
+  fanart?: string;
+}
+
 export interface VodMeta {
+  art: VodArt;
   originalTitle?: string;
   /** The longer of description / long_description. */
   description?: string;
@@ -130,7 +139,10 @@ export function parseVodMeta(raw: any): VodMeta {
   const original = str(r.original_title);
   const title = str(pick(r, 'name', 'Name', 'title'));
 
+  const img = (k: string) => str(raw?.images?.[k]);
+
   return {
+    art: { clearlogo: img('clearlogo'), poster: img('poster'), banner: img('banner'), fanart: img('fanart') },
     originalTitle: original && original !== title ? original : undefined,
     description: description?.replace(/\s*\.{3}\s*$/, '…').replace(/\r?\n+$/g, '').trim() || undefined,
     year: posNum(r.release_year),

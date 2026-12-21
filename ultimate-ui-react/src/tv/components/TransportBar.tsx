@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { VodArt } from '@/lib/vodMeta';
 import type { PlayerStatus } from '@/lib/nativePlayer';
 import { clamp, fmtClock, fmtTime } from '../format';
 import type { TransportAction } from '../transport';
@@ -20,6 +21,8 @@ interface Props {
   flash: TransportAction | null;
   /** The progress bar has the focus (Up): Left / Right move it. */
   scrubbing: boolean;
+  /** VOD only: clearlogo (top left of the screen) and poster (left in the bar). */
+  art?: VodArt;
 }
 
 const KIND_LABEL: Record<TransportKind, string> = {
@@ -68,7 +71,12 @@ const ForwardIcon = () => (
  * where we are in it, and the three controls. The remote drives it directly (Left / Right seek,
  * OK pauses, Back (or the remote's Stop key) returns to live), the buttons light up to show what was pressed.
  */
-export function TransportBar({ visible, kind, title, meta, channel, status, positionMs, flash, scrubbing }: Props) {
+export function TransportBar({ visible, kind, title, meta, channel, status, positionMs, flash, scrubbing, art }: Props) {
+  // URL that failed, so the next film starts fresh.
+  const [badLogo, setBadLogo] = useState<string>();
+  const [badPoster, setBadPoster] = useState<string>();
+  const logo = art?.clearlogo !== badLogo ? art?.clearlogo : undefined;
+  const poster = art?.poster !== badPoster ? art?.poster : undefined;
   const duration = status && status.durationMs > 0 ? status.durationMs : 0;
   const pct = duration ? clamp((positionMs / duration) * 100, 0, 100) : 0;
   const playing = status?.playing ?? true;
@@ -109,8 +117,15 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
   );
 
   return (
+    <>
+    {logo && (
+      <div className={`tv-clearlogo ${visible ? 'is-visible' : ''}`} aria-hidden="true">
+        <TvImage key={logo} url={logo} widthRem={26} onFail={() => setBadLogo(logo)} />
+      </div>
+    )}
     <div className={`tv-transport ${visible ? 'is-visible' : ''}`} aria-hidden={!visible}>
       <div className="tv-transport__info">
+        {poster && <TvImage key={poster} url={poster} widthRem={11} className="tv-transport__poster" onFail={() => setBadPoster(poster)} />}
         {channel?.icon_url && <TvImage key={channel.uid} url={channel.icon_url} widthRem={9} className="tv-transport__logo" cache alt={channel.display_name} />}
         <div className="tv-transport__text">
           <div className="tv-transport__title">
@@ -143,5 +158,6 @@ export function TransportBar({ visible, kind, title, meta, channel, status, posi
         {button('forward', 'Vorspulen', <ForwardIcon />, { dim: !canSeek })}
       </div>
     </div>
+    </>
   );
 }

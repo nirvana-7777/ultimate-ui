@@ -121,6 +121,7 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
   const avail = meta ? availability(meta) : null;
   const tech = meta ? vodTechLabels(meta) : [];
   const community = meta ? communityLabel(meta) : undefined;
+  const hero = meta?.art.banner ?? meta?.art.fanart;
   const plot = meta?.description && meta.description.length > (item?.plot?.length ?? 0) ? meta.description : item?.plot;
 
   // Same rows as the EPG details; with portraits the person lane replaces the Regie/Besetzung text.
@@ -192,9 +193,17 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
             </button>
           </div>
           <div className="modal-body">
+            {hero && (
+              <div className="vod-hero" key={hero}>
+                <img className="vod-hero-bg" src={hero} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.parentElement!.style.display = 'none')} />
+                {meta?.art.clearlogo && (
+                  <img className="vod-hero-logo" src={meta.art.clearlogo} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />
+                )}
+              </div>
+            )}
             <div className="modal-body-content">
               <div className="modal-program-header">
-                {item.poster && (
+                {item.poster && !hero && (
                   <img
                     className="modal-program-image"
                     src={item.poster}
