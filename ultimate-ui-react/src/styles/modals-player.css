@@ -298,3 +298,17 @@
   .upnext { animation: upnext-in 0.25s ease-out; }
   @keyframes upnext-in { from { opacity: 0; transform: translateY(8px); } }
 }
+
+/* VOD artwork: shown while paused or under the mouse, never catches clicks. */
+.player-art {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8));
+}
+.player-art--logo { top: 10px; max-width: 30%; max-height: 22%; }
+.player-art--poster { bottom: 52px; width: 14%; border-radius: 6px; }
+.player-video:hover .player-art,
+.player-video video:paused ~ .player-art { opacity: 1; }

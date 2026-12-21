@@ -2081,3 +2081,13 @@ html.tv-mode body {
   object-position: right top;
   filter: drop-shadow(0 0.1rem 0.4rem rgba(0, 0, 0, 0.9));
 }
+.tv-ctx-poster {
+  position: absolute;
+  left: 5rem;
+  bottom: 4rem;
+  width: 18rem;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 1rem;
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.6);
+}

@@ -4,7 +4,14 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="rtl artwork" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="rtl artwork">
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/FloatingPlayer.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/epg/FloatingPlayer.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/components/vod/VodDetailModal.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/components/vod/VodDetailModal.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/styles/modals-player.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/styles/modals-player.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/TvApp.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/VodPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/components/VodPanel.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/src/tv/tv.css" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,22 +85,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00240" summary="fix tar">
-      <option name="closed" value="true" />
-      <created>1796214402577</created>
-      <option name="number" value="00240" />
-      <option name="presentableId" value="LOCAL-00240" />
-      <option name="project" value="LOCAL" />
-      <updated>1796214402577</updated>
-    </task>
-    <task id="LOCAL-00241" summary="add preload">
-      <option name="closed" value="true" />
-      <created>1796214599805</created>
-      <option name="number" value="00241" />
-      <option name="presentableId" value="LOCAL-00241" />
-      <option name="project" value="LOCAL" />
-      <updated>1796214599805</updated>
     </task>
     <task id="LOCAL-00242" summary="bumb tar to 8.0.5">
       <option name="closed" value="true" />
@@ -471,7 +462,23 @@
       <option name="project" value="LOCAL" />
       <updated>1797857596418</updated>
     </task>
-    <option name="localTasksCounter" value="289" />
+    <task id="LOCAL-00289" summary="rtl artwork">
+      <option name="closed" value="true" />
+      <created>1797860668378</created>
+      <option name="number" value="00289" />
+      <option name="presentableId" value="LOCAL-00289" />
+      <option name="project" value="LOCAL" />
+      <updated>1797860668378</updated>
+    </task>
+    <task id="LOCAL-00290" summary="rtl artwork">
+      <option name="closed" value="true" />
+      <created>1797861471795</created>
+      <option name="number" value="00290" />
+      <option name="presentableId" value="LOCAL-00290" />
+      <option name="project" value="LOCAL" />
+      <updated>1797861471795</updated>
+    </task>
+    <option name="localTasksCounter" value="291" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

@@ -4,6 +4,8 @@ import type { DrmInfo } from '@/lib/drm';
 import { useToast } from '@/lib/toast';
 import { isNative } from '@/lib/platform';
 import { playNative } from '@/lib/nativePlayer';
+import { vodService } from '@/services/vodService';
+import type { VodArt } from '@/lib/vodMeta';
 import { trackProgress } from '@/lib/trackProgress';
 import type { BookmarkTarget } from '@/lib/bookmarks';
 import { upNextCountdown, type UpNextEntry, type UpNextSource } from '@/lib/upNext';
@@ -107,6 +109,20 @@ export function FloatingPlayer({ state, onClose }: Props) {
   const playerRef = useRef<any>(null); // shaka.Player instance
   const destroyPromiseRef = useRef<Promise<void> | null>(null);
   const [minimized, setMinimized] = useState(false);
+  // VOD artwork over the picture; a bonus, so failures stay silent.
+  const [art, setArt] = useState<VodArt>();
+  const artProvider = state?.bookmark?.provider;
+  const artId = state?.bookmark?.id;
+  useEffect(() => {
+    setArt(undefined);
+    if (!artProvider || !artId) return;
+    const c = new AbortController();
+    vodService
+      .detail(artProvider, artId, c.signal)
+      .then((m) => !c.signal.aborted && setArt(m?.art))
+      .catch(() => undefined);
+    return () => c.abort();
+  }, [artProvider, artId]);
   const [shakaReady, setShakaReady] = useState(false);
   const [drmError, setDrmError] = useState<string | null>(null);
   // Timeshift: 'live' = the stream as handed in, 'timeshift' = DVR-window stream.
@@ -635,6 +651,8 @@ export function FloatingPlayer({ state, onClose }: Props) {
           >
             <div className="player-video">
               <video ref={videoRef} id="floating-video" controls playsInline />
+              {art?.clearlogo && <img className="player-art player-art--logo" src={art.clearlogo} alt="" referrerPolicy="no-referrer" />}
+              {art?.poster && <img className="player-art player-art--poster" src={art.poster} alt="" referrerPolicy="no-referrer" />}
               {upNext && upLeft !== null && (
                 <UpNextCard entry={upNext} secondsLeft={upLeft} onStart={startUpNext} onDismiss={dismissUpNext} />
               )}

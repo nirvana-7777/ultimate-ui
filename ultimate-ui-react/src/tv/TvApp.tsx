@@ -1,3 +1,4 @@
+import { TvImage } from './components/TvImage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getConfig } from '@/lib/api';
 import { clearServerUrl } from '@/lib/platform';
@@ -939,6 +940,15 @@ export default function TvApp() {
           onNotice={showToast}
           onClose={closeLayer}
         />
+      )}
+
+      {layer === 'context' && st.vod?.meta?.art.clearlogo && (
+        <div className="tv-clearlogo is-visible" aria-hidden="true">
+          <TvImage key={st.vod.meta.art.clearlogo} url={st.vod.meta.art.clearlogo} widthRem={26} />
+        </div>
+      )}
+      {layer === 'context' && st.vod?.meta?.art.poster && (
+        <TvImage key={st.vod.meta.art.poster} url={st.vod.meta.art.poster} widthRem={18} className="tv-ctx-poster" />
       )}
 
       {layer === 'context' && (

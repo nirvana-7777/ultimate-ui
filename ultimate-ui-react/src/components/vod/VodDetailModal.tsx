@@ -203,7 +203,7 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
             )}
             <div className="modal-body-content">
               <div className="modal-program-header">
-                {item.poster && !hero && (
+                {item.poster && (
                   <img
                     className="modal-program-image"
                     src={item.poster}
