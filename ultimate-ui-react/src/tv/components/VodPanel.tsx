@@ -655,10 +655,22 @@ function Poster({ url, title, near, folder = false }: { url?: string; title: str
   const [failed, setFailed] = useState(false);
   // TEMPORARY diagnostic, remove once the RTL+ images work.
   const [size, setSize] = useState('loading');
+  const [probe, setProbe] = useState('');
+  useEffect(() => {
+    if (!failed || !url) return;
+    // Can the host be reached at all? And if so, what status does it give (needs CORS to be readable)?
+    fetch(url, { mode: 'no-cors', referrerPolicy: 'no-referrer', cache: 'reload' })
+      .then(() =>
+        fetch(url, { referrerPolicy: 'no-referrer', cache: 'reload' })
+          .then((r) => setProbe(`reachable, HTTP ${r.status} ${r.headers.get('content-type')}`))
+          .catch(() => setProbe('reachable, status hidden')),
+      )
+      .catch((e) => setProbe(`UNREACHABLE ${String(e)}`));
+  }, [failed, url]);
   const state = !url ? 'no url' : !near ? 'not near' : failed ? 'FAILED' : size;
   const debug = (
     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 5, background: '#000', color: '#ff0', fontSize: '1.2rem', wordBreak: 'break-all' }}>
-      D1 {state} {url?.slice(0, 70)}
+      D2 {state} {probe} len={url?.length} {url}
     </div>
   );
   if (!url || failed || !near) {
