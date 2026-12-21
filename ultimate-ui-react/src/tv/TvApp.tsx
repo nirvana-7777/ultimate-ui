@@ -961,6 +961,7 @@ export default function TvApp() {
           onSelectAudio={chooseAudio}
           onSelectText={chooseText}
           onClose={closeLayer}
+          picture={st.vod ? st.vod.logo ?? st.vod.meta?.art.fanart ?? st.vod.meta?.art.banner : undefined}
         />
       )}
 

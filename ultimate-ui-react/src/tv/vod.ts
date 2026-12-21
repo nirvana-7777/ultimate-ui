@@ -316,6 +316,10 @@ export async function peekSingle(node: VodCategoryNode): Promise<VodVideo | null
   const page = await loadVodPage(ref);
   const only = page.entries.length === 1 && !page.nextCursor ? page.entries[0] : undefined;
   const movie = only?.kind === 'item' && !only.seriesTitle && !episodeTag(only) ? only : null;
+  // The folder's own picture is the movie poster; lend it if the movie brings none.
+  if (movie?.meta && !movie.meta.art.poster && node.logo) {
+    movie.meta = { ...movie.meta, art: { ...movie.meta.art, poster: node.logo } };
+  }
   singles.set(`${node.provider}/${node.key}`, movie);
   return movie;
 }

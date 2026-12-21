@@ -2101,3 +2101,13 @@ html.tv-mode body {
   object-fit: contain;
   filter: drop-shadow(0 0.1rem 0.5rem rgba(0, 0, 0, 0.9));
 }
+.tv-ctx__pic {
+  flex: none;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 28rem;
+  object-fit: cover;
+  border-radius: 1rem;
+  margin-bottom: 1.6rem;
+}

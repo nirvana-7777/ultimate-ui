@@ -1,3 +1,4 @@
+import { TvImage } from './TvImage';
 import { useMemo, useState } from 'react';
 import { ChannelLogo } from '@/components/epg/ChannelLogo';
 import { lanePeople } from '@/lib/people';
@@ -18,6 +19,8 @@ export interface ContextInfo {
 }
 
 interface Props {
+  /** VOD: the title's main picture, shown above the description. */
+  picture?: string;
   channel: TvChannel | null;
   /** The programme on screen (running programme of the channel, or the catchup programme). */
   item: TimedProgram | null;
@@ -47,7 +50,7 @@ interface Option {
  * than one) and the subtitles (only when there are any), showing what is selected. OK on a line
  * opens its choices; OK on a choice applies it. Back or Right closes the menu (Back closes an open list first).
  */
-export function ContextMenu({ channel, item, info, tracks, now, onSelectAudio, onSelectText, onClose }: Props) {
+export function ContextMenu({ picture, channel, item, info, tracks, now, onSelectAudio, onSelectText, onClose }: Props) {
   const people = useMemo(() => (item ? lanePeople(item.program) : []), [item]);
 
   const options = useMemo(() => {
@@ -148,6 +151,7 @@ export function ContextMenu({ channel, item, info, tracks, now, onSelectAudio, o
           <ProgramDetails item={item} channel={channel} now={now} people={people} personIdx={null} />
         ) : (
           <div className="tv-ctx__plain">
+            {picture && <TvImage key={picture} url={picture} widthRem={52} className="tv-ctx__pic" />}
             {info?.description ? (
               <AutoScrollText key={info.title} text={info.description} className="tv-details__scroll" />
             ) : (
