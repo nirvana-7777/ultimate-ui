@@ -110,6 +110,12 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
   const type = str(raw?.type) ?? 'vod';
 
   if (type === 'vod_category') {
+    // Remember the artwork by id and by name: episodes often know their series only by its title.
+    const art = { clearlogo: str(raw.images?.clearlogo), poster: str(raw.images?.poster) };
+    if (art.clearlogo || art.poster) {
+      seriesArt.set(`${provider}/${id}`, art);
+      seriesArt.set(`${provider}/series/${name}`, art);
+    }
     return {
       kind: 'category',
       key: `c:${id}`,
@@ -128,12 +134,16 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
   if (!genres.length && genre) genres.push(genre);
   const duration = num(raw.duration_seconds) ?? (num(raw.duration_minutes) ? num(raw.duration_minutes)! * 60 : undefined);
 
-  // The series logo counts for every episode: remember it, and lend it to entries that come without.
+  // Series artwork counts for every episode: take what the entry lacks from its series.
   const meta = parseVodMeta(raw);
-  const logoKeys = [`${provider}/${id}`, str(raw.series_title) && `${provider}/series/${str(raw.series_title)}`].filter((k): k is string => !!k);
-  const clearlogo = meta.art.clearlogo ?? logoKeys.map((k) => seriesLogos.get(k)).find(Boolean);
-  if (clearlogo) logoKeys.forEach((k) => seriesLogos.set(k, clearlogo));
-  meta.art.clearlogo = clearlogo;
+  const seriesTitle = str(raw.series_title);
+  const seriesId = str(raw.series_id);
+  const keys = [seriesId && `${provider}/${seriesId}`, seriesTitle && `${provider}/series/${seriesTitle}`].filter((k): k is string => !!k);
+  const lent = keys.map((k) => seriesArt.get(k)).find(Boolean);
+  const clearlogo = meta.art.clearlogo ?? lent?.clearlogo;
+  // An episode that brings its own logo shares it with its siblings.
+  if (meta.art.clearlogo) keys.forEach((k) => seriesArt.set(k, { ...seriesArt.get(k), clearlogo }));
+  meta.art = { ...meta.art, clearlogo, poster: meta.art.poster ?? lent?.poster };
 
   return {
     kind: 'item',
@@ -162,7 +172,8 @@ export function normalizeNode(raw: any, provider: string): VodNode | null {
   };
 }
 
-const seriesLogos = new Map<string, string>();
+/** Clearlogo and poster of series seen while browsing, lent to their episodes. */
+const seriesArt = new Map<string, { clearlogo?: string; poster?: string }>();
 
 // ---------------------------------------------------------------- ordering
 
