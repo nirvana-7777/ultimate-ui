@@ -4,9 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="logos">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-    </list>
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="vod download" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -80,22 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00246" summary="playback controls">
-      <option name="closed" value="true" />
-      <created>1796287788700</created>
-      <option name="number" value="00246" />
-      <option name="presentableId" value="LOCAL-00246" />
-      <option name="project" value="LOCAL" />
-      <updated>1796287788700</updated>
-    </task>
-    <task id="LOCAL-00247" summary="playback controls">
-      <option name="closed" value="true" />
-      <created>1796325963814</created>
-      <option name="number" value="00247" />
-      <option name="presentableId" value="LOCAL-00247" />
-      <option name="project" value="LOCAL" />
-      <updated>1796325963814</updated>
     </task>
     <task id="LOCAL-00248" summary="add vod">
       <option name="closed" value="true" />
@@ -473,15 +455,29 @@
       <option name="project" value="LOCAL" />
       <updated>1797882939920</updated>
     </task>
-    <option name="localTasksCounter" value="295" />
+    <task id="LOCAL-00295" summary="vod series logos">
+      <option name="closed" value="true" />
+      <created>1797968410701</created>
+      <option name="number" value="00295" />
+      <option name="presentableId" value="LOCAL-00295" />
+      <option name="project" value="LOCAL" />
+      <updated>1797968410701</updated>
+    </task>
+    <task id="LOCAL-00296" summary="vod download">
+      <option name="closed" value="true" />
+      <created>1798013616102</created>
+      <option name="number" value="00296" />
+      <option name="presentableId" value="LOCAL-00296" />
+      <option name="project" value="LOCAL" />
+      <updated>1798013616102</updated>
+    </task>
+    <option name="localTasksCounter" value="297" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="vod no stop" />
-    <MESSAGE value="vod details" />
     <MESSAGE value="vod season" />
     <MESSAGE value="gitignore" />
     <MESSAGE value="timeshift ui" />
@@ -505,6 +501,8 @@
     <MESSAGE value="web provider logos" />
     <MESSAGE value="rtl artwork" />
     <MESSAGE value="logos" />
-    <option name="LAST_COMMIT_MESSAGE" value="logos" />
+    <MESSAGE value="vod series logos" />
+    <MESSAGE value="vod download" />
+    <option name="LAST_COMMIT_MESSAGE" value="vod download" />
   </component>
 </project>

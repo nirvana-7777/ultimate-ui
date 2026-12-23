@@ -36,6 +36,7 @@ import { useTvBookmarks } from './useTvBookmarks';
 import { currentOf, rememberContext, treeQueue, type UpNextSource } from '@/lib/upNext';
 import {
   acknowledgeEpisode,
+  findFavorite,
   loadFavorites,
   markFavoriteSeen,
   removeFavorite as removeSeriesFavorite,
@@ -571,6 +572,11 @@ export default function TvApp() {
       void removeBookmark(item.provider, item.id).catch((e) => showToast((e as Error).message));
       return;
     }
+    if (choice === 'favorite') {
+      setLayer(videoOrigin.current);
+      toggleVodFavorite(item);
+      return;
+    }
     fromStart.current = true;
     startVideo(item);
   };
@@ -1030,6 +1036,7 @@ export default function TvApp() {
         <ResumeDialog
           title={resume.item.name}
           detail={resume.detail}
+          favorite={videoOrigin.current === 'vod' ? !!findFavorite(resume.item.provider, resume.item.id) : undefined}
           onChoose={chooseResume}
           onClose={() => setLayer(videoOrigin.current)}
         />

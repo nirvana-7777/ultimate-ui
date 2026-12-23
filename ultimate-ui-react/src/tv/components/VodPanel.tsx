@@ -21,7 +21,7 @@ import {
 } from '../vod';
 import { availability, communityLabel, creditText, tierLabel, vodTechLabels } from '@/lib/vodMeta';
 import { findBookmark, useProgress } from '@/lib/bookmarks';
-import { useIsFavorite } from '@/lib/favorites';
+import { findFavorite, useIsFavorite } from '@/lib/favorites';
 import { ProgressLine } from '@/components/vod/ProgressLine';
 import { AutoScrollText } from './AutoScrollText';
 import { TvImage, imageSrc } from './TvImage';
@@ -380,7 +380,16 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
       case 'okLong':
         // A started video has its resume options; everything else can become a favourite.
         if (selVideo && findBookmark(selVideo.provider, selVideo.id)) onOptions(selVideo);
-        else if (selNode && selNode.kind !== 'provider') onFavorite(selNode);
+        else if (selNode?.kind === 'item') onFavorite(selNode);
+        else if (selNode?.kind === 'category') {
+          // A folder holding one movie stands for that movie: the backend keeps the movie's id.
+          const node = selNode;
+          if (findFavorite(node.provider, node.id)) onFavorite(node);
+          else
+            peekSingle(node)
+              .catch(() => null)
+              .then((movie) => onFavorite(movie ?? node));
+        }
         break;
       case 'up':
         moveSel(-1);
@@ -539,9 +548,11 @@ function LevelList({ level, wide, active, showSel = true }: ListProps) {
   );
 }
 
-/** Small star behind the name of a favourite. */
-function FavStar({ provider, id }: { provider: string; id: string }) {
-  return useIsFavorite(provider, id) ? (
+/** Small star behind the name of a favourite. movieId: the single movie a folder stands for. */
+function FavStar({ provider, id, movieId }: { provider: string; id: string; movieId?: string }) {
+  const own = useIsFavorite(provider, id);
+  const movie = useIsFavorite(provider, movieId);
+  return own || movie ? (
     <span className="tv-fav-star" role="img" aria-label="Favorit">
       ★
     </span>
@@ -584,7 +595,9 @@ function VodRow({ node, index, selected, near }: { node: VodNode; index: number;
         )}
       </div>
       <span className="tv-vod-row__name">{node.name}</span>
-      {node.kind !== 'provider' && <FavStar provider={node.provider} id={node.id} />}
+      {node.kind !== 'provider' && (
+        <FavStar provider={node.provider} id={node.id} movieId={node.kind === 'category' ? singleOf(node)?.id : undefined} />
+      )}
       {sub && <span className="tv-vod-row__sub">{sub}</span>}
       {node.kind !== 'item' && <span className="tv-vod-row__chev">›</span>}
     </div>
@@ -641,14 +654,16 @@ function VodCard({ item, index, selected, near }: { item: VodVideo | VodCategory
             <LogoOrText url={logo} text={video.seriesTitle} />
           </div>
         )}
-        <div className="tv-vod-card__title">
-          {/* The logo stands for the name of a show; movies carry it on the picture, episodes keep their title. */}
-          {!video && item.kind === 'category' && !item.childCount ? (
-            <LogoOrText url={logo} text={item.name} />
-          ) : (
-            item.name
-          )}
-          <FavStar provider={item.provider} id={item.id} />
+        <div className="tv-vod-card__titlerow">
+          <div className="tv-vod-card__title">
+            {/* The logo stands for the name of a show; movies carry it on the picture, episodes keep their title. */}
+            {!video && item.kind === 'category' && !item.childCount ? (
+              <LogoOrText url={logo} text={item.name} />
+            ) : (
+              item.name
+            )}
+          </div>
+          <FavStar provider={item.provider} id={item.id} movieId={single?.id} />
         </div>
         {meta?.originalTitle && <div className="tv-vod-card__orig">{meta.originalTitle}</div>}
         <div className="tv-vod-card__meta">
