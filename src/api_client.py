@@ -106,6 +106,7 @@ class _BaseClient:
         params: Optional[Dict[str, Any]] = None,
         json: Any = None,
         timeout: Optional[float] = None,
+        with_headers: bool = False,
     ) -> Any:
         name = self.service_name
         url = f"{self.base_url}{path}"
@@ -155,7 +156,8 @@ class _BaseClient:
         if resp.status_code == 204 or not resp.content:
             return None
         try:
-            return resp.json()
+            data = resp.json()
+            return (data, resp.headers) if with_headers else data
         except ValueError as e:
             raise UpstreamError(
                 name,
@@ -387,6 +389,23 @@ class UltimateBackendClient(_BaseClient):
                 502,
             )
         return data
+
+    def get_vod_manifest(self, provider_id: str, vod_id: str) -> Dict[str, Any]:
+        """Manifest of one VOD title, plus "encrypted" (the backend sends the
+        DRM configs as a response header, not in the body)."""
+        result = self._request(
+            "GET",
+            f"/api/providers/{_seg(provider_id)}/vod/{_seg(vod_id)}/manifest",
+            with_headers=True,
+        )
+        if not result or not isinstance(result[0], dict):
+            raise UpstreamError(
+                self.service_name,
+                "Ultimate Backend returned an unexpected manifest",
+                502,
+            )
+        data, headers = result
+        return {**data, "encrypted": bool(headers.get("X-Kodi-Drm-Configs"))}
 
     def get_all_channels(self) -> Dict[str, Any]:
         """Get all channels grouped by provider (failing providers are skipped)."""

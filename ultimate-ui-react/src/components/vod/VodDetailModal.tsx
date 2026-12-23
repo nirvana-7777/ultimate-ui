@@ -15,6 +15,7 @@ import type { PlayVod } from '@/hooks/useVodPlayer';
 import { pickNext, type UpNextSource } from '@/lib/upNext';
 import { toggleFavorite, useIsFavorite } from '@/lib/favorites';
 import { useToast } from '@/lib/toast';
+import { downloadTs, safeFilename } from '@/lib/download';
 
 interface Props {
   item: VodItem | null;
@@ -147,6 +148,27 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
     : [];
   const trailer = item?.trailerUrl ?? meta?.trailerUrl;
 
+  /** Unencrypted titles only; the server checks the manifest again. */
+  const downloadButton = (
+    x: { drm: boolean; dynamic: boolean },
+    provider: string | undefined,
+    id: string | undefined,
+    name: string,
+    small?: boolean
+  ) => {
+    if (x.drm || x.dynamic || !provider || !id) return null;
+    const download = () => {
+      const filename = safeFilename(name);
+      const params = new URLSearchParams({ provider, id, filename });
+      void downloadTs(`/api/proxy/vod/download?${params}`, filename, showToast, 'Download für diesen Titel nicht verfügbar');
+    };
+    return (
+      <button className={`btn-play btn-download ${small ? 'vod-btn-small' : ''}`} onClick={download}>
+        ⬇ Download
+      </button>
+    );
+  };
+
   const epProvider = (e: VodEpisode) => e.provider || item?.providers[0];
   const epPlayable = (e: VodEpisode) =>
     playableUrl(e) || (e.drm && !e.dynamic && !!epProvider(e) && !!e.id);
@@ -270,6 +292,7 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                                 Von vorn
                               </button>
                             )}
+                            {downloadButton(item, item.providers[0], item.id, item.title)}
                           </>
                         );
                       })()}
@@ -341,6 +364,13 @@ export function VodDetailModal({ item, provider, includePriced, onClose, onPlay 
                               canResolveDrm={!!(e.provider || item.providers[0]) && !!e.id}
                               onPlay={() => playEpisode(e)}
                             />
+                            {downloadButton(
+                              e,
+                              epProvider(e),
+                              e.id,
+                              `${item.title}_S${String(e.season).padStart(2, '0')}E${String(e.episode).padStart(2, '0')}_${e.title ?? ''}`,
+                              true
+                            )}
                           </li>
                         ))}
                       </ul>

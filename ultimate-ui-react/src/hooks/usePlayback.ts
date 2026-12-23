@@ -4,8 +4,8 @@ import type { Channel, Program } from '@/lib/types';
 import type { PlayerState, TimeshiftSource } from '@/components/epg/FloatingPlayer';
 import { useToast } from '@/lib/toast';
 import { describeCatchupError, isRestartEligible } from '@/lib/catchup';
-import { apiUrl, isNative } from '@/lib/platform';
-import { downloadNative } from '@/lib/nativePlayer';
+import { isNative } from '@/lib/platform';
+import { downloadTs, safeFilename } from '@/lib/download';
 import type { DrmInfo } from '@/lib/drm';
 import { createLocalTimeshift } from '@/services/localTimeshift';
 import { localRecordingsEnabled } from '@/services/recordingsService';
@@ -167,10 +167,7 @@ export function usePlayback(service: EPGService) {
     async (channel: Channel, program: Program) => {
       const start = new Date(program.start_time);
       const end = new Date(program.end_time);
-      const filename = `${channel.display_name}_${program.title}`.replace(
-        /[^A-Za-z0-9._-]+/g,
-        '_'
-      );
+      const filename = safeFilename(`${channel.display_name}_${program.title}`);
       const params = new URLSearchParams({
         provider: channel.provider || '',
         channel: String(channel.id),
@@ -178,30 +175,12 @@ export function usePlayback(service: EPGService) {
         end: String(Math.floor(end.getTime() / 1000)),
         filename,
       });
-      const dlUrl = apiUrl(`/api/proxy/catchup/download?${params}`);
-      try {
-        const head = await fetch(dlUrl, { method: 'HEAD' });
-        if (!head.ok) {
-          showToast(
-            head.status === 503
-              ? 'Download für diesen Kanal nicht verfügbar'
-              : head.status === 400
-              ? 'Ungültige Download-Anfrage'
-              : 'Download nicht verfügbar',
-            'warning'
-          );
-          return;
-        }
-        if (isNative()) {
-          // A WebView cannot save a navigation as a file: Android's DownloadManager does.
-          await downloadNative(dlUrl, `${filename}.ts`);
-          showToast('Download gestartet (siehe Benachrichtigung)', 'success');
-        } else {
-          window.location.href = dlUrl;
-        }
-      } catch {
-        showToast('Download-Verbindung fehlgeschlagen', 'error');
-      }
+      await downloadTs(
+        `/api/proxy/catchup/download?${params}`,
+        filename,
+        showToast,
+        'Download für diesen Kanal nicht verfügbar'
+      );
     },
     [showToast]
   );

@@ -1316,16 +1316,20 @@ _MANIFEST_CACHE_MAX = 512
 _MAX_DOWNLOAD_SECONDS = 24 * 3600
 
 
-def _get_manifest_cached(provider: str, channel_id: str) -> Dict[str, Any]:
+def _get_manifest_cached(
+    provider: str, channel_id: str, kind: str = "channels"
+) -> Dict[str, Any]:
     """Server-side manifest fetch (internal URL, 60 s cache). Never returned
     to the browser."""
-    key = (provider, str(channel_id))
+    key = (kind, provider, str(channel_id))
     with _manifest_cache_lock:
         entry = _manifest_cache.get(key)
         if entry and entry[1] > time.time():
             return entry[0]
 
-    data = get_ultimate_backend_client().get_manifest(provider, channel_id)
+    client = get_ultimate_backend_client()
+    fetch = client.get_vod_manifest if kind == "vod" else client.get_manifest
+    data = fetch(provider, channel_id)
 
     with _manifest_cache_lock:
         _manifest_cache.pop(key, None)  # re-insert at the end: dict order = age
@@ -1390,6 +1394,49 @@ def proxy_catchup_download():
         )
         return _err("catchup download not available for this channel", 502)
 
+    return _stream_ts_download(
+        stream_url, filename or f"{channel_id}_{start}", f"{provider}/{channel_id}"
+    )
+
+
+@app.route("/api/proxy/vod/download")
+def proxy_vod_download():
+    """Stream an unencrypted VOD title as a downloadable .ts file.
+
+    Same rules as the catchup download: the URL comes from the backend's
+    manifest, never from the client, and HEAD is the frontend's pre-flight.
+    """
+    provider = _rec_provider(request.args.get("provider", ""))
+    # VOD ids carry ":" and "~" (ZDF); the backend route takes one segment.
+    vod_id = _bookmark_id(request.args.get("id", ""))
+    if vod_id in (".", ".."):
+        return _err("invalid content identifier", 400)
+
+    manifest = _get_manifest_cached(provider, vod_id, kind="vod")
+    if manifest.get("encrypted"):
+        return _err("title is DRM protected", 403)
+
+    stream_url = manifest.get("ts_stream_url")
+    if not stream_url or not isinstance(stream_url, str):
+        return _err(
+            "download not available for this title",
+            503,
+            hint="TS_PROXY_URL is not configured on the Ultimate Backend",
+        )
+    if urlparse(stream_url).scheme not in ("http", "https"):
+        logger.error(f"Refusing non-http(s) TS URL for {provider}/{vod_id}")
+        return _err("download not available for this title", 502)
+
+    if request.method == "HEAD":
+        return "", 200
+
+    return _stream_ts_download(
+        stream_url, request.args.get("filename") or vod_id, f"{provider}/{vod_id}"
+    )
+
+
+def _stream_ts_download(stream_url: str, filename: str, label: str):
+    """Pass a TS stream through to the browser as a file (Range forwarded)."""
     fwd_headers = {}
     rng = request.headers.get("Range")
     if rng:
@@ -1400,7 +1447,7 @@ def proxy_catchup_download():
             stream_url, headers=fwd_headers, stream=True, timeout=(10, 300)
         )
     except requests.RequestException as e:
-        logger.error(f"Download upstream fetch failed for {provider}/{channel_id}: {e}")
+        logger.error(f"Download upstream fetch failed for {label}: {e}")
         return _err("upstream fetch failed", 502)
 
     if upstream.status_code not in (200, 206):
@@ -1408,9 +1455,7 @@ def proxy_catchup_download():
         upstream.close()
         return _err(f"upstream returned {code}", code if 400 <= code < 600 else 502)
 
-    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", filename or f"{channel_id}_{start}")[
-        :100
-    ]
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", filename)[:100]
     if not safe_name.endswith(".ts"):
         safe_name += ".ts"
 
