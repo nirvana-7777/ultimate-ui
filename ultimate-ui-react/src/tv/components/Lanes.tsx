@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isCatchupEligible } from '@/lib/catchup';
 import type { Program } from '@/lib/types';
 import { fetchVodLink, type VodLink } from '@/lib/vodLink';
@@ -19,41 +19,57 @@ const EDGE_REM = 4;
 /** Fully visible cards in the history. */
 const VISIBLE = 4;
 
-interface Card {
+export interface LaneCard {
   key: string;
-  channel: TvChannel;
-  item: TimedProgram | null;
+  picture?: string;
+  /** Shown when there is no picture. */
+  fallback: string;
+  provider: string;
+  title: string;
+  sub: string;
+  /** Bottom left of the picture: channel logo, episode number ... */
+  corner?: ReactNode;
+  /** Progress line at the bottom of the picture. */
+  bar?: ReactNode;
 }
 
 interface LaneProps {
-  cards: Card[];
+  cards: LaneCard[];
   sel: number;
   /** Keep the selection in the middle of the screen (programme), not at the left (history). */
   centered?: boolean;
   providers: TvProvider[];
-  now: number;
   label: string;
+  /** Line above the cards. */
+  head?: ReactNode;
 }
 
 function CardPicture({ url, name }: { url?: string; name: string }) {
   const [failed, setFailed] = useState(false);
+  const [portrait, setPortrait] = useState(false);
   if (!url || failed) return <div className="tv-card__empty">{name}</div>;
-  return <TvImage url={url} widthRem={CARD_REM} className="tv-card__img" onFail={() => setFailed(true)} />;
+  return (
+    <TvImage
+      url={url}
+      widthRem={CARD_REM}
+      className={`tv-card__img ${portrait ? 'is-portrait' : ''}`}
+      onLoad={(img) => setPortrait(img.naturalHeight > img.naturalWidth * 1.1)}
+      onFail={() => setFailed(true)}
+    />
+  );
 }
 
-function Lane({ cards, sel, centered, providers, now, label }: LaneProps) {
+export function Lane({ cards, sel, centered, providers, label, head }: LaneProps) {
   const first = Math.max(0, sel - (VISIBLE - 1));
   const left = (i: number) =>
     centered ? `calc(50% + ${(i - sel) * STEP_REM - CARD_REM / 2}rem)` : `${EDGE_REM + (i - first) * STEP_REM}rem`;
 
   return (
     <div className="tv-lane" role="listbox" aria-label={label}>
+      {head && <div className="tv-lane__head">{head}</div>}
       {cards.map((card, i) => {
         if (i < sel - VISIBLE || i > sel + VISIBLE) return null;
-        const { channel, item } = card;
-        const provider = providers.find((p) => p.key === channel.provider);
-        const picture = item?.program.image_url || item?.program.icon_url;
-        const running = !!item && item.start <= now && now < item.end;
+        const provider = providers.find((p) => p.key === card.provider);
         return (
           <div
             key={card.key}
@@ -63,24 +79,39 @@ function Lane({ cards, sel, centered, providers, now, label }: LaneProps) {
             aria-selected={i === sel}
           >
             <div className="tv-card__pic">
-              <CardPicture key={picture ?? ''} url={picture} name={channel.display_name} />
+              <CardPicture key={card.picture ?? ''} url={card.picture} name={card.fallback} />
               {provider && <ProviderLogo key={provider.key} provider={provider} className="tv-card__provider" />}
-              {channel.icon_url && (
-                <TvImage key={channel.icon_url} url={channel.icon_url} widthRem={7} cache className="tv-card__channel" />
-              )}
-              {running && (
-                <div className="tv-card__progress">
-                  <div style={{ width: `${clamp(((now - item.start) / (item.end - item.start)) * 100, 0, 100)}%` }} />
-                </div>
-              )}
+              {card.corner}
+              {card.bar}
             </div>
-            <div className="tv-card__title">{item ? item.program.title : 'Keine Programminformation'}</div>
-            <div className="tv-card__time">{item ? fmtRange(item.start, item.end) : channel.display_name}</div>
+            <div className="tv-card__title">{card.title}</div>
+            <div className="tv-card__time">{card.sub}</div>
           </div>
         );
       })}
     </div>
   );
+}
+
+/** A programme of a channel as a card. */
+function programCard(key: string, channel: TvChannel, item: TimedProgram | null, now: number): LaneCard {
+  const running = !!item && item.start <= now && now < item.end;
+  return {
+    key,
+    picture: item?.program.image_url || item?.program.icon_url,
+    fallback: channel.display_name,
+    provider: channel.provider ?? '',
+    title: item ? item.program.title : 'Keine Programminformation',
+    sub: item ? fmtRange(item.start, item.end) : channel.display_name,
+    corner: channel.icon_url ? (
+      <TvImage key={channel.icon_url} url={channel.icon_url} widthRem={7} cache className="tv-card__channel" />
+    ) : null,
+    bar: running && (
+      <div className="tv-card__progress">
+        <div style={{ width: `${clamp(((now - item.start) / (item.end - item.start)) * 100, 0, 100)}%` }} />
+      </div>
+    ),
+  };
 }
 
 interface HistoryProps {
@@ -109,8 +140,8 @@ export function HistoryLane({ channels, providers, epg, now, onPlay, onClose }: 
     return true;
   });
 
-  const cards = channels.map((channel) => ({ key: channel.uid, channel, item: epg.nowNext(channel, now).now }));
-  return <Lane cards={cards} sel={idx} providers={providers} now={now} label="Zuletzt gesehen" />;
+  const cards = channels.map((channel) => programCard(channel.uid, channel, epg.nowNext(channel, now).now, now));
+  return <Lane cards={cards} sel={idx} providers={providers} label="Zuletzt gesehen" />;
 }
 
 interface EpgProps {
@@ -211,6 +242,6 @@ export function EpgLane({ service, channel, providers, now, onPlayLive, onPlayCa
       </div>
     );
   }
-  const cards = programs.map((item) => ({ key: `${item.start}|${item.program.title}`, channel, item }));
-  return <Lane cards={cards} sel={idx} centered providers={providers} now={now} label="Programm" />;
+  const cards = programs.map((item) => programCard(`${item.start}|${item.program.title}`, channel, item, now));
+  return <Lane cards={cards} sel={idx} centered providers={providers} label="Programm" />;
 }

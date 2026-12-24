@@ -17,6 +17,7 @@ import {
 } from './data';
 import { dispatchNativeKey, installRemote, useMainMenuShortcut, useRemote } from './remote';
 import { EpgLane, HistoryLane } from './components/Lanes';
+import { VodLane } from './components/VodLane';
 import { isRestartEligible } from '@/lib/catchup';
 import { SCRUB_COMMIT_MS, useTransport } from './transport';
 import { AUDIO_LANGUAGES, AUDIO_QUALITIES } from './tracks';
@@ -58,7 +59,7 @@ import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context' | 'history' | 'epgLane';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context' | 'history' | 'epgLane' | 'vodLane';
 
 /** The favourites (and with them "Neu" in the menu) are loaded this long after the start. */
 const FAVORITES_DELAY_MS = 30_000;
@@ -112,6 +113,8 @@ export default function TvApp() {
   /** The list the current video was started from: Back returns there. */
   const favoritesStore = useRef<FavoritesNav>({ provider: null, sel: 0 });
   const videoOrigin = useRef<'vod' | 'bookmarks' | 'favorites' | 'epg'>('vod');
+  /** The folders (root first) of the video last picked in the VOD lane. */
+  const vodLanePath = useRef<string[]>([]);
   /** What follows the episode that plays: set when an episode starts, asked once while it runs. */
   const upNextSource = useRef<UpNextSource | null>(null);
   const [resume, setResume] = useState<{ item: VodVideo; detail?: string } | null>(null);
@@ -696,7 +699,7 @@ export default function TvApp() {
     showBanner();
   };
 
-  const openLane = (lane: 'history' | 'epgLane') => {
+  const openLane = (lane: 'history' | 'epgLane' | 'vodLane') => {
     if (lane === 'history' && !history.length) return showToast('Noch keine zuletzt gesehenen Sender');
     if (lane === 'epgLane' && !current) return;
     setBannerOn(false);
@@ -803,7 +806,7 @@ export default function TvApp() {
           openLane('history');
           return true;
         case 'downLong':
-          openLane('epgLane');
+          openLane(playback.state.vod ? 'vodLane' : 'epgLane');
           return true;
         case 'fastForward':
           if (nonLive) seekBy(1);
@@ -860,8 +863,12 @@ export default function TvApp() {
           return false;
       }
     },
-    // Holding a key only means something in live TV: in a video, Left / Right keep seeking.
-    { modal: false, active: layer === 'none', holds: nonLive ? [] : ['left', 'right', 'down', 'rewind'] }
+    // In a video only Down can be held (Left / Right keep seeking), and not while the progress bar has the focus.
+    {
+      modal: false,
+      active: layer === 'none',
+      holds: !nonLive ? ['left', 'right', 'down', 'rewind'] : playback.state.vod && !transport.barFocus ? ['down'] : [],
+    }
   );
 
   const langIdx = Math.max(0, AUDIO_LANGUAGES.findIndex((l) => l.code === prefs.audioLang));
@@ -1064,6 +1071,23 @@ export default function TvApp() {
           }}
           onPlayVod={openProgramVod}
           onNotice={showToast}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'vodLane' && st.vod && (
+        <VodLane
+          key={`${st.vod.provider}:${st.vod.id}`}
+          playing={st.vod}
+          providers={catalog.providers}
+          nav={vodStore.current}
+          lastPath={vodLanePath.current}
+          onPlay={(item, path) => {
+            vodLanePath.current = path;
+            // Nearest first, without the provider's root: the form the next-episode queue expects.
+            const parents = path.filter(Boolean).reverse().slice(0, 2);
+            openVideo(item, videoOrigin.current, parents);
+          }}
           onClose={closeLayer}
         />
       )}

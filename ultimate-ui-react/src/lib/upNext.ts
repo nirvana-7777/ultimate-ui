@@ -156,6 +156,12 @@ async function discoverContext(cur: Current): Promise<string[] | undefined> {
   return found;
 }
 
+/** The folders of a video, nearest first: remembered from the tree, else looked up through its series. */
+export async function foldersOf(cur: Current): Promise<string[] | undefined> {
+  const known = recallContext(cur.provider, cur.id);
+  return known?.length ? known : discoverContext(cur);
+}
+
 // ------------------------------------------------------------------- tree
 
 /** The episode that plays now, as far as it is known. */

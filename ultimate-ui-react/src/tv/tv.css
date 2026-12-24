@@ -2212,3 +2212,24 @@ html.tv-mode body {
   text-align: center;
   color: var(--tv-dim);
 }
+.tv-card__img.is-portrait {
+  object-fit: contain;
+}
+.tv-card__tag {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.8rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: rgba(0, 0, 0, 0.75);
+  font-size: 1.2rem;
+}
+.tv-lane__head {
+  position: absolute;
+  left: 4rem;
+  right: 4rem;
+  top: 2rem;
+  display: flex;
+  justify-content: space-between;
+  color: var(--tv-dim);
+}
