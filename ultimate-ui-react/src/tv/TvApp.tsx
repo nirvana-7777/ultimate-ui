@@ -16,7 +16,7 @@ import {
   useTvPrefs,
 } from './data';
 import { dispatchNativeKey, installRemote, useMainMenuShortcut, useRemote } from './remote';
-import { EpgLane, HistoryLane } from './components/Lanes';
+import { HistoryLane, LiveLane } from './components/Lanes';
 import { VodLane } from './components/VodLane';
 import { isRestartEligible } from '@/lib/catchup';
 import { SCRUB_COMMIT_MS, useTransport } from './transport';
@@ -273,6 +273,8 @@ export default function TvApp() {
       .map((u) => byUid.get(u))
       .filter((c): c is TvChannel => !!c);
   }, [channels, prefs.recent, watchedUid]);
+
+  const favoriteChannels = useMemo(() => channels.filter((c) => prefs.favorites.includes(c.uid)), [channels, prefs.favorites]);
 
   // ------------------------------------------------------------- actions
 
@@ -700,7 +702,7 @@ export default function TvApp() {
   };
 
   const openLane = (lane: 'history' | 'epgLane' | 'vodLane') => {
-    if (lane === 'history' && !history.length) return showToast('Noch keine zuletzt gesehenen Sender');
+    if (lane === 'history' && !history.length && !favoriteChannels.length) return showToast('Noch keine zuletzt gesehenen Sender');
     if (lane === 'epgLane' && !current) return;
     setBannerOn(false);
     setLayer(lane);
@@ -1042,7 +1044,8 @@ export default function TvApp() {
 
       {layer === 'history' && (
         <HistoryLane
-          channels={history}
+          history={history}
+          favorites={favoriteChannels}
           providers={catalog.providers}
           epg={epg}
           now={now}
@@ -1055,18 +1058,21 @@ export default function TvApp() {
       )}
 
       {layer === 'epgLane' && current && (
-        <EpgLane
+        <LiveLane
           service={service}
           channel={current}
+          channels={channels}
           providers={catalog.providers}
+          epg={epg}
           now={now}
-          onPlayLive={() => {
+          onPlayLive={(channel) => {
             closeLayer();
-            select(current);
+            select(channel);
           }}
-          onPlayCatchup={(program) => {
+          onPlayCatchup={(channel, program) => {
             closeLayer();
-            void playback.playCatchup(current, program);
+            prefs.markWatched(channel.uid);
+            void playback.playCatchup(channel, program);
             showBanner();
           }}
           onPlayVod={openProgramVod}

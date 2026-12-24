@@ -2233,3 +2233,8 @@ html.tv-mode body {
   justify-content: space-between;
   color: var(--tv-dim);
 }
+.tv-card__img.is-logo {
+  box-sizing: border-box;
+  padding: 2.4rem;
+  object-fit: contain;
+}

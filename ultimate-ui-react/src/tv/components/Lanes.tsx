@@ -31,6 +31,8 @@ export interface LaneCard {
   corner?: ReactNode;
   /** Progress line at the bottom of the picture. */
   bar?: ReactNode;
+  /** A logo instead of a photo: shown whole. */
+  contain?: boolean;
 }
 
 interface LaneProps {
@@ -44,7 +46,7 @@ interface LaneProps {
   head?: ReactNode;
 }
 
-function CardPicture({ url, name }: { url?: string; name: string }) {
+function CardPicture({ url, name, contain }: { url?: string; name: string; contain?: boolean }) {
   const [failed, setFailed] = useState(false);
   const [portrait, setPortrait] = useState(false);
   if (!url || failed) return <div className="tv-card__empty">{name}</div>;
@@ -52,7 +54,7 @@ function CardPicture({ url, name }: { url?: string; name: string }) {
     <TvImage
       url={url}
       widthRem={CARD_REM}
-      className={`tv-card__img ${portrait ? 'is-portrait' : ''}`}
+      className={`tv-card__img ${contain ? 'is-logo' : portrait ? 'is-portrait' : ''}`}
       onLoad={(img) => setPortrait(img.naturalHeight > img.naturalWidth * 1.1)}
       onFail={() => setFailed(true)}
     />
@@ -79,7 +81,7 @@ export function Lane({ cards, sel, centered, providers, label, head }: LaneProps
             aria-selected={i === sel}
           >
             <div className="tv-card__pic">
-              <CardPicture key={card.picture ?? ''} url={card.picture} name={card.fallback} />
+              <CardPicture key={card.picture ?? ''} url={card.picture} name={card.fallback} contain={card.contain} />
               {provider && <ProviderLogo key={provider.key} provider={provider} className="tv-card__provider" />}
               {card.corner}
               {card.bar}
@@ -114,8 +116,83 @@ function programCard(key: string, channel: TvChannel, item: TimedProgram | null,
   };
 }
 
-interface HistoryProps {
+function Head({ title, hint }: { title: string; hint: string }) {
+  return (
+    <>
+      <b>{title}</b>
+      <span>{hint}</span>
+    </>
+  );
+}
+
+interface ChannelLaneProps {
   channels: TvChannel[];
+  /** The focused channel at the start; the first one when it is not in the list. */
+  start?: string;
+  centered?: boolean;
+  providers: TvProvider[];
+  epg: TvEpg;
+  now: number;
+  title: string;
+  hint: string;
+  empty: string;
+  onPlay(channel: TvChannel): void;
+  onUp(channel: TvChannel | undefined): void;
+  onDown(channel: TvChannel | undefined): void;
+  onClose(): void;
+}
+
+/** Channels side by side, each with what runs there now. */
+function ChannelLane({ channels, start, centered, providers, epg, now, title, hint, empty, onPlay, onUp, onDown, onClose }: ChannelLaneProps) {
+  const [selUid, setSelUid] = useState(start);
+  const idx = Math.max(0, channels.findIndex((c) => c.uid === selUid));
+  const channel = channels[idx];
+
+  useEffect(() => {
+    channels.slice(Math.max(0, idx - VISIBLE), idx + VISIBLE + 1).forEach((c) => epg.request(c));
+  }, [channels, idx, epg]);
+
+  const move = (delta: number) => {
+    const next = channels[clamp(idx + delta, 0, channels.length - 1)];
+    if (next) setSelUid(next.uid);
+  };
+
+  useRemote((e) => {
+    if (e.key === 'left') move(-1);
+    else if (e.key === 'right') move(1);
+    else if (e.key === 'ok' && channel) onPlay(channel);
+    else if (e.key === 'up') onUp(channel);
+    else if (e.key === 'down') onDown(channel);
+    else if (e.key === 'back') onClose();
+    return true;
+  });
+
+  if (!channel) {
+    return (
+      <div className="tv-lane">
+        <div className="tv-lane__head">
+          <Head title={title} hint={hint} />
+        </div>
+        <div className="tv-lane__note">{empty}</div>
+      </div>
+    );
+  }
+  const cards = channels.map((c) => programCard(c.uid, c, epg.nowNext(c, now).now, now));
+  return (
+    <Lane
+      cards={cards}
+      sel={idx}
+      centered={centered}
+      providers={providers}
+      label={title}
+      head={<Head title={`${title} · ${channel.display_name}`} hint={hint} />}
+    />
+  );
+}
+
+interface HistoryProps {
+  history: TvChannel[];
+  favorites: TvChannel[];
   providers: TvProvider[];
   epg: TvEpg;
   now: number;
@@ -123,25 +200,150 @@ interface HistoryProps {
   onClose(): void;
 }
 
-/** Long Right in live TV: the channels watched before, each with what runs there now. */
-export function HistoryLane({ channels, providers, epg, now, onPlay, onClose }: HistoryProps) {
-  const [sel, setSel] = useState(0);
-  const idx = clamp(sel, 0, Math.max(0, channels.length - 1));
+/** Long Right in live TV: the channels watched before; Down leads to the favourites, Up back. */
+export function HistoryLane({ history, favorites, onClose, ...props }: HistoryProps) {
+  // Nothing watched yet: straight to the favourites.
+  const [fav, setFav] = useState(() => !history.length);
+  return fav ? (
+    <ChannelLane
+      key="favorites"
+      {...props}
+      channels={favorites}
+      title="Favoriten"
+      hint={history.length ? '↑ Zuletzt gesehen' : ''}
+      empty="Noch keine Favoriten"
+      onUp={() => (history.length ? setFav(false) : onClose())}
+      onDown={() => undefined}
+      onClose={onClose}
+    />
+  ) : (
+    <ChannelLane
+      key="history"
+      {...props}
+      channels={history}
+      title="Zuletzt gesehen"
+      hint="↓ Favoriten"
+      empty="Noch keine zuletzt gesehenen Sender"
+      onUp={onClose}
+      onDown={() => setFav(true)}
+      onClose={onClose}
+    />
+  );
+}
 
-  useEffect(() => {
-    channels.slice(Math.max(0, idx - VISIBLE), idx + VISIBLE + 1).forEach((c) => epg.request(c));
-  }, [channels, idx, epg]);
+interface LiveProps {
+  service: EPGService;
+  /** The channel on screen. */
+  channel: TvChannel;
+  channels: TvChannel[];
+  providers: TvProvider[];
+  epg: TvEpg;
+  now: number;
+  onPlayLive(channel: TvChannel): void;
+  onPlayCatchup(channel: TvChannel, program: Program): void;
+  onPlayVod(program: Program, link: VodLink): void;
+  onNotice(message: string): void;
+  onClose(): void;
+}
+
+type Level =
+  | { at: 'epg'; channel: TvChannel }
+  | { at: 'channels'; provider: string; uid?: string }
+  | { at: 'providers'; provider: string };
+
+/**
+ * Long Down in live TV: the programme of the channel on screen. Down leads one level higher (the
+ * provider's channels, then the providers), Up into the focused card again.
+ */
+export function LiveLane({ service, channel, channels, providers, epg, now, onPlayLive, onPlayCatchup, onPlayVod, onNotice, onClose }: LiveProps) {
+  const [level, setLevel] = useState<Level>({ at: 'epg', channel });
+
+  if (level.at === 'epg') {
+    const shown = level.channel;
+    return (
+      <EpgLane
+        key={shown.uid}
+        service={service}
+        channel={shown}
+        providers={providers}
+        now={now}
+        onPlayLive={() => onPlayLive(shown)}
+        onPlayCatchup={(program) => onPlayCatchup(shown, program)}
+        onPlayVod={onPlayVod}
+        onNotice={onNotice}
+        onHigher={() => setLevel({ at: 'channels', provider: shown.provider ?? '', uid: shown.uid })}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (level.at === 'channels') {
+    const own = channels.filter((c) => (c.provider ?? '') === level.provider);
+    return (
+      <ChannelLane
+        key={`channels:${level.provider}`}
+        channels={own}
+        start={level.uid}
+        centered
+        providers={providers}
+        epg={epg}
+        now={now}
+        title={providers.find((p) => p.key === level.provider)?.label ?? 'Sender'}
+        hint="↓ Provider · ↑ Programm"
+        empty="Keine Sender"
+        onPlay={onPlayLive}
+        onUp={(c) => c && setLevel({ at: 'epg', channel: c })}
+        onDown={() => setLevel({ at: 'providers', provider: level.provider })}
+        onClose={onClose}
+      />
+    );
+  }
+
+  return (
+    <ProviderLane
+      providers={providers}
+      channels={channels}
+      start={level.provider}
+      // Back on the provider one came from, the channel on screen is the natural place to start.
+      onOpen={(provider) => setLevel({ at: 'channels', provider, uid: provider === channel.provider ? channel.uid : undefined })}
+      onClose={onClose}
+    />
+  );
+}
+
+interface ProviderLaneProps {
+  providers: TvProvider[];
+  channels: TvChannel[];
+  start: string;
+  onOpen(provider: string): void;
+  onClose(): void;
+}
+
+function ProviderLane({ providers, channels, start, onOpen, onClose }: ProviderLaneProps) {
+  const count = new Map<string, number>();
+  channels.forEach((c) => count.set(c.provider ?? '', (count.get(c.provider ?? '') ?? 0) + 1));
+  const listed = providers.filter((p) => count.has(p.key));
+  const [sel, setSel] = useState(() => Math.max(0, listed.findIndex((p) => p.key === start)));
+  const idx = clamp(sel, 0, Math.max(0, listed.length - 1));
 
   useRemote((e) => {
-    if (e.key === 'left') setSel(clamp(idx - 1, 0, channels.length - 1));
-    else if (e.key === 'right') setSel(clamp(idx + 1, 0, channels.length - 1));
-    else if (e.key === 'ok' && channels[idx]) onPlay(channels[idx]);
-    else if (e.key === 'back' || e.key === 'up' || e.key === 'down') onClose();
+    if (e.key === 'left') setSel(clamp(idx - 1, 0, listed.length - 1));
+    else if (e.key === 'right') setSel(clamp(idx + 1, 0, listed.length - 1));
+    else if ((e.key === 'ok' || e.key === 'up') && listed[idx]) onOpen(listed[idx].key);
+    else if (e.key === 'back') onClose();
     return true;
   });
 
-  const cards = channels.map((channel) => programCard(channel.uid, channel, epg.nowNext(channel, now).now, now));
-  return <Lane cards={cards} sel={idx} providers={providers} label="Zuletzt gesehen" />;
+  const cards: LaneCard[] = listed.map((p) => ({
+    key: p.key,
+    picture: p.logo,
+    contain: true,
+    fallback: p.label,
+    provider: '',
+    title: p.label,
+    sub: `${count.get(p.key)} Sender`,
+  }));
+  return <Lane cards={cards} sel={idx} centered providers={providers} label="Provider" head={<Head title="Provider" hint="↑ Sender" />} />;
 }
 
 interface EpgProps {
@@ -153,11 +355,13 @@ interface EpgProps {
   onPlayCatchup(program: Program): void;
   onPlayVod(program: Program, link: VodLink): void;
   onNotice(message: string): void;
+  /** Down: the level above, the channels. */
+  onHigher(): void;
   onClose(): void;
 }
 
-/** Long Down in live TV: this channel's programme, back and forward in time. */
-export function EpgLane({ service, channel, providers, now, onPlayLive, onPlayCatchup, onPlayVod, onNotice, onClose }: EpgProps) {
+/** One channel's programme, back and forward in time. */
+function EpgLane({ service, channel, providers, now, onPlayLive, onPlayCatchup, onPlayVod, onNotice, onHigher, onClose }: EpgProps) {
   const { programs, settled, failed, earlier, later, tick } = useChannelProgramme(service, channel);
   const [selStart, setSelStart] = useState<number | null>(null);
   const record = useRecordActions(channel.provider, onNotice);
@@ -229,7 +433,8 @@ export function EpgLane({ service, channel, providers, now, onPlayLive, onPlayCa
     if (e.key === 'left') move(-1);
     else if (e.key === 'right') move(1);
     else if (e.key === 'ok') activate();
-    else if (e.key === 'back' || e.key === 'up' || e.key === 'down') onClose();
+    else if (e.key === 'down') onHigher();
+    else if (e.key === 'back' || e.key === 'up') onClose();
     return true;
   });
 
@@ -243,5 +448,14 @@ export function EpgLane({ service, channel, providers, now, onPlayLive, onPlayCa
     );
   }
   const cards = programs.map((item) => programCard(`${item.start}|${item.program.title}`, channel, item, now));
-  return <Lane cards={cards} sel={idx} centered providers={providers} label="Programm" />;
+  return (
+    <Lane
+      cards={cards}
+      sel={idx}
+      centered
+      providers={providers}
+      label="Programm"
+      head={<Head title={channel.display_name} hint="↓ Sender" />}
+    />
+  );
 }
