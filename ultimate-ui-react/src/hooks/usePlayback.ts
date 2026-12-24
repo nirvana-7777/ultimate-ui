@@ -7,6 +7,8 @@ import { describeCatchupError, isRestartEligible } from '@/lib/catchup';
 import { isNative } from '@/lib/platform';
 import { downloadTs, safeFilename } from '@/lib/download';
 import type { DrmInfo } from '@/lib/drm';
+import { resolveManifest } from '@/services/manifestService';
+import type { VodLink } from '@/lib/vodLink';
 import { createLocalTimeshift } from '@/services/localTimeshift';
 import { localRecordingsEnabled } from '@/services/recordingsService';
 
@@ -163,6 +165,19 @@ export function usePlayback(service: EPGService) {
     [service, showToast, loadDrm]
   );
 
+  const playVodLink = useCallback(
+    async (program: Program, link: VodLink) => {
+      try {
+        const { url, drm } = await resolveManifest('vod', link.provider, link.id);
+        if (!url) throw new Error('Kein Stream in der Mediathek verfügbar');
+        setPlayer({ url, title: program.title, subtitle: 'Mediathek', drm });
+      } catch (e) {
+        showToast((e as Error).message, 'error');
+      }
+    },
+    [showToast]
+  );
+
   const download = useCallback(
     async (channel: Channel, program: Program) => {
       const start = new Date(program.start_time);
@@ -185,5 +200,5 @@ export function usePlayback(service: EPGService) {
     [showToast]
   );
 
-  return { player, closePlayer, playChannel, playProgram, playCatchup, download };
+  return { player, closePlayer, playChannel, playProgram, playCatchup, playVodLink, download };
 }

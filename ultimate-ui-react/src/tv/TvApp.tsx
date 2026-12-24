@@ -1,3 +1,5 @@
+import type { VodLink } from '@/lib/vodLink';
+import type { Program } from '@/lib/types';
 import { TvImage } from './components/TvImage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getConfig } from '@/lib/api';
@@ -105,7 +107,7 @@ export default function TvApp() {
   const bookmarksStore = useRef<BookmarksNav>({ provider: null, sel: 0 });
   /** The list the current video was started from: Back returns there. */
   const favoritesStore = useRef<FavoritesNav>({ provider: null, sel: 0 });
-  const videoOrigin = useRef<'vod' | 'bookmarks' | 'favorites'>('vod');
+  const videoOrigin = useRef<'vod' | 'bookmarks' | 'favorites' | 'epg'>('vod');
   /** What follows the episode that plays: set when an episode starts, asked once while it runs. */
   const upNextSource = useRef<UpNextSource | null>(null);
   const [resume, setResume] = useState<{ item: VodVideo; detail?: string } | null>(null);
@@ -316,12 +318,18 @@ export default function TvApp() {
     [prefs, showToast]
   );
 
+  /** The layer a video was started from; one started in the channel's programme returns to live TV. */
+  const returnFromVideo = useCallback(() => {
+    const origin = videoOrigin.current;
+    setLayer(origin === 'epg' ? 'none' : origin);
+  }, []);
+
   /** Stop / Back on a catchup, recording, event or VOD video: back to the live channel that was on. */
   const backToLive = useCallback(() => {
     const st = stateRef.current;
     if (st.channel) play(st.channel);
     // A video from the VOD tree returns to the tree, at the place it was started from.
-    if (st.vod) setLayer(videoOrigin.current);
+    if (st.vod) returnFromVideo();
   }, [play]);
 
   const seekBy = useCallback(
@@ -421,7 +429,7 @@ export default function TvApp() {
         return;
       }
       void playback.playChannel(playback.state.channel);
-      if (playback.state.vod) setLayer(videoOrigin.current);
+      if (playback.state.vod) returnFromVideo();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playback.state.status]);
@@ -479,11 +487,31 @@ export default function TvApp() {
   );
 
   /** OK on a video plays it; a started one continues where it stopped (useTvBookmarks). */
-  const openVideo = (item: VodVideo, origin: 'vod' | 'bookmarks' | 'favorites', parents?: string[]) => {
+  const openVideo = (item: VodVideo, origin: 'vod' | 'bookmarks' | 'favorites' | 'epg', parents?: string[]) => {
     videoOrigin.current = origin;
     fromStart.current = false;
     startVideo(item, parents);
   };
+
+  /** The VOD version of a programme picked in the channel's programme list. */
+  const openProgramVod = (program: Program, link: VodLink) =>
+    openVideo(
+      {
+        kind: 'item',
+        key: `v:${link.id}`,
+        provider: link.provider,
+        id: link.id,
+        name: program.title,
+        logo: program.image_url || program.icon_url,
+        description: program.description,
+        genres: [],
+        cast: [],
+        paid: false,
+        free: false,
+        meta: parseVodMeta({ description: program.description }),
+      },
+      'epg'
+    );
 
   /** A new episode of a favourite series (Bookmarks lane, Favorites). */
   const openNew = (n: NewEpisode, origin: 'bookmarks' | 'favorites') =>
@@ -568,12 +596,12 @@ export default function TvApp() {
     if (!resume) return;
     const { item } = resume;
     if (choice === 'remove') {
-      setLayer(videoOrigin.current);
+      returnFromVideo();
       void removeBookmark(item.provider, item.id).catch((e) => showToast((e as Error).message));
       return;
     }
     if (choice === 'favorite') {
-      setLayer(videoOrigin.current);
+      returnFromVideo();
       toggleVodFavorite(item);
       return;
     }
@@ -916,6 +944,7 @@ export default function TvApp() {
             void playback.playCatchup(channel, program);
             showBanner();
           }}
+          onPlayVod={openProgramVod}
           onNotice={showToast}
           onToggleFavorite={toggleFavorite}
           onGuide={() => setLayer('guide')}
@@ -1038,7 +1067,7 @@ export default function TvApp() {
           detail={resume.detail}
           favorite={videoOrigin.current === 'vod' ? !!findFavorite(resume.item.provider, resume.item.id) : undefined}
           onChoose={chooseResume}
-          onClose={() => setLayer(videoOrigin.current)}
+          onClose={() => returnFromVideo()}
         />
       )}
 

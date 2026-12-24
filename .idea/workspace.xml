@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="vod download" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="vod favorites" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -78,14 +78,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00248" summary="add vod">
-      <option name="closed" value="true" />
-      <created>1796374829628</created>
-      <option name="number" value="00248" />
-      <option name="presentableId" value="LOCAL-00248" />
-      <option name="project" value="LOCAL" />
-      <updated>1796374829628</updated>
     </task>
     <task id="LOCAL-00249" summary="add vod">
       <option name="closed" value="true" />
@@ -471,14 +463,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798013616102</updated>
     </task>
-    <option name="localTasksCounter" value="297" />
+    <task id="LOCAL-00297" summary="vod favorites">
+      <option name="closed" value="true" />
+      <created>1798021110868</created>
+      <option name="number" value="00297" />
+      <option name="presentableId" value="LOCAL-00297" />
+      <option name="project" value="LOCAL" />
+      <updated>1798021110868</updated>
+    </task>
+    <option name="localTasksCounter" value="298" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="vod season" />
     <MESSAGE value="gitignore" />
     <MESSAGE value="timeshift ui" />
     <MESSAGE value="timeshift androidtv" />
@@ -503,6 +502,7 @@
     <MESSAGE value="logos" />
     <MESSAGE value="vod series logos" />
     <MESSAGE value="vod download" />
-    <option name="LAST_COMMIT_MESSAGE" value="vod download" />
+    <MESSAGE value="vod favorites" />
+    <option name="LAST_COMMIT_MESSAGE" value="vod favorites" />
   </component>
 </project>

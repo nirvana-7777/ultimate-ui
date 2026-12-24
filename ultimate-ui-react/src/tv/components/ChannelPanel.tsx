@@ -1,3 +1,4 @@
+import type { VodLink } from '@/lib/vodLink';
 import { useEffect, useState } from 'react';
 import { ChannelLogo } from '@/components/epg/ChannelLogo';
 import type { Program } from '@/lib/types';
@@ -24,6 +25,7 @@ interface Props {
   now: number;
   onPlay(channel: TvChannel, groupId: string): void;
   onPlayCatchup(channel: TvChannel, program: Program): void;
+  onPlayVod(program: Program, link: VodLink): void;
   onNotice(message: string): void;
   onToggleFavorite(channel: TvChannel): void;
   onGuide(): void;
@@ -48,6 +50,7 @@ export function ChannelPanel({
   now,
   onPlay,
   onPlayCatchup,
+  onPlayVod,
   onNotice,
   onToggleFavorite,
   onGuide,
@@ -184,6 +187,7 @@ export function ChannelPanel({
           now={now}
           onPlayLive={() => onPlay(channels[sel], group.id)}
           onPlayCatchup={(program) => onPlayCatchup(channels[sel], program)}
+          onPlayVod={onPlayVod}
           onNotice={onNotice}
           onBack={() => setShowEpg(false)}
         />

@@ -50,6 +50,7 @@ export function TimelineColumn({
   onPlay,
   onCatchup,
   onDownload,
+  onVod,
   onRecord,
   onUpdateTimer,
   onDeleteTimer,
@@ -233,6 +234,7 @@ export function TimelineColumn({
                             onPlay={onPlay}
                             onCatchup={onCatchup}
                             onDownload={onDownload}
+                            onVod={onVod}
                             onRecord={onRecord}
                             onUpdateTimer={onUpdateTimer}
                             onDeleteTimer={onDeleteTimer}

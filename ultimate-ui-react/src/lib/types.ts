@@ -29,6 +29,8 @@ export interface PersonCredit {
 export type CreditRole = 'actors' | 'directors' | 'presenters' | 'writers' | 'producers';
 
 export interface Program {
+  /** Provider's reference to the VOD version (magenta2: GN_ id). */
+  provider_vod_id?: string;
   id?: number | string;
   program_id?: number | string;
   channel_id: string | number;

@@ -4,6 +4,7 @@ import { FskBadge } from '@/components/ui/FskBadge';
 import { CountryFlags } from '@/components/ui/CountryFlags';
 import { genreLabel } from '@/lib/programMeta';
 import { isRestartEligible } from '@/lib/catchup';
+import { useVodLink, vodLinkLabel, type VodLink } from '@/lib/vodLink';
 import { lanePeople, textCredits } from '@/lib/people';
 import { sizedImageUrl } from '@/lib/imageUrl';
 import { PersonLane } from './PersonLane';
@@ -13,6 +14,8 @@ export interface ProgramActions {
   onPlay: (channel: Channel, program: Program) => void;
   onCatchup: (channel: Channel, program: Program) => void;
   onDownload: (channel: Channel, program: Program) => void;
+  /** Plays the programme's VOD version. */
+  onVod: (program: Program, link: VodLink) => void;
   /** Opens the "record" dialog; the button is hidden when not provided. */
   onRecord?: (channel: Channel, program: Program) => void;
   /** Opens the dialog for the programme's existing timer. */
@@ -60,6 +63,7 @@ export const ProgramRow = memo(function ProgramRow({
   onPlay,
   onCatchup,
   onDownload,
+  onVod,
   onRecord,
   onUpdateTimer,
   onDeleteTimer,
@@ -109,6 +113,7 @@ export const ProgramRow = memo(function ProgramRow({
           onPlay={onPlay}
           onCatchup={onCatchup}
           onDownload={onDownload}
+          onVod={onVod}
           onRecord={onRecord}
           onUpdateTimer={onUpdateTimer}
           onDeleteTimer={onDeleteTimer}
@@ -130,6 +135,7 @@ function ProgramDetail({
   onPlay,
   onCatchup,
   onDownload,
+  onVod,
   onRecord,
   onUpdateTimer,
   onDeleteTimer,
@@ -150,6 +156,8 @@ function ProgramDetail({
   // Running programme of a catchup channel: play it again from its start.
   const restartEligible = live && isRestartEligible(program, channel);
   const image = program.image_url || program.icon_url;
+  // Looked up only for the expanded row (this component is not mounted otherwise).
+  const vodLink = useVodLink(program.provider_vod_id);
   // Hero banner only with a usable image; otherwise the card looks exactly as before.
   const showHero = !!image && !imgFailed;
   // Scaled variant if the URL has resize parameters; falls back to the original on error.
@@ -226,7 +234,7 @@ function ProgramDetail({
 
       <PersonLane people={people} />
 
-      {(live || catchupEligible || restartEligible || (!!onRecord && !past) || hasTimer) && (
+      {(live || catchupEligible || restartEligible || !!vodLink || (!!onRecord && !past) || hasTimer) && (
         <div className="tl-actions">
           {live && (
             <button className="btn-play" onClick={() => onPlay(channel, program)}>
@@ -246,6 +254,11 @@ function ProgramDetail({
           {catchupEligible && (
             <button className="btn-play btn-download" onClick={() => onDownload(channel, program)}>
               ⬇ Download
+            </button>
+          )}
+          {vodLink && (
+            <button className="btn-play" onClick={() => onVod(program, vodLink)}>
+              ▶ {vodLinkLabel(vodLink)}
             </button>
           )}
           {onRecord && !past && !hasTimer && (

@@ -3,6 +3,7 @@ import { isCatchupEligible, isRestartEligible } from '@/lib/catchup';
 import { initials, lanePeople, type LanePerson } from '@/lib/people';
 import { techLabels } from '@/lib/programMeta';
 import type { Program } from '@/lib/types';
+import { fetchVodLink, useVodLink, vodLinkLabel, type VodLink } from '@/lib/vodLink';
 import type { EPGService } from '@/services/epgService';
 import { toTimed, type TimedProgram } from '../data';
 import type { TimerItem } from '@/lib/recordings';
@@ -145,12 +146,15 @@ function useChannelProgramme(service: EPGService, channel: TvChannel) {
   };
 }
 
+type DetailsButton = 'restart' | 'record' | 'vod';
+
 interface Props {
   service: EPGService;
   channel: TvChannel;
   now: number;
   onPlayLive(): void;
   onPlayCatchup(program: Program): void;
+  onPlayVod(program: Program, link: VodLink): void;
   onNotice(message: string): void;
   onBack(): void;
 }
@@ -160,14 +164,14 @@ interface Props {
  * one continuous list with day headers, the selected programme expanded in place.
  * Mounted only while it has the focus, so its key handler is always on top.
  */
-export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, onNotice, onBack }: Props) {
+export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, onPlayVod, onNotice, onBack }: Props) {
   const { programs, loading, failed, earlier, later, tick } = useChannelProgramme(service, channel);
   const [selStart, setSelStart] = useState<number | null>(null);
   const record = useRecordActions(channel.provider, onNotice);
   /** Index of the focused person in the details' person row; null while the list has the focus. */
   const [personIdx, setPersonIdx] = useState<number | null>(null);
-  /** The "Von vorn" button of the running programme has the focus (Right from the list; OK restarts). */
-  const [restartFocus, setRestartFocus] = useState(false);
+  /** The button in the details has the focus (Right from the list; OK presses it). */
+  const [buttonFocus, setButtonFocus] = useState(false);
 
   // Start on the running programme (or the next one) as soon as data is there.
   useEffect(() => {
@@ -183,11 +187,56 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
   // Another programme (or no people at all) always hands the focus back to the list.
   useEffect(() => {
     setPersonIdx(null);
-    setRestartFocus(false);
+    setButtonFocus(false);
   }, [selStart]);
   // Only the running programme of a catchup channel can be restarted.
   const restartOk =
     !!sel && sel.start <= now && now < sel.end && isRestartEligible(sel.program, channel, new Date(now));
+
+  const vodId = sel?.program.provider_vod_id;
+  const link = useVodLink(vodId);
+  const catchupOk = !!sel && sel.end <= now && isCatchupEligible(sel.program, channel, new Date(now));
+  // The one button of the details: what OK on the list does not do.
+  const button: DetailsButton | undefined = !sel
+    ? undefined
+    : restartOk
+      ? 'restart'
+      : sel.start > now
+        ? 'record'
+        : catchupOk && link
+          ? 'vod'
+          : undefined;
+  // Read after a lookup: the selection may have moved, or this column may be gone.
+  const current = useRef<number | null>(null);
+  current.current = selStart;
+  useEffect(
+    () => () => {
+      current.current = null;
+    },
+    []
+  );
+
+  /** A lookup is running: a second OK must not toggle the recording twice. */
+  const looking = useRef(false);
+
+  /** Plays the VOD version; `otherwise` runs when there is none. */
+  const playVodOr = (item: TimedProgram, otherwise: () => void) => {
+    const id = item.program.provider_vod_id;
+    if (!id) return otherwise();
+    if (looking.current) return;
+    looking.current = true;
+    fetchVodLink(id).finally(() => {
+      looking.current = false;
+    }).then(
+      (found) => {
+        if (current.current !== item.start) return;
+        if (found) onPlayVod(item.program, found);
+        else otherwise();
+      },
+      // Never fall through to a recording because the lookup failed.
+      (e) => current.current === item.start && onNotice(e instanceof Error ? e.message : 'Mediathek nicht erreichbar')
+    );
+  };
 
   useEffect(() => {
     if (idx < 0) return;
@@ -207,18 +256,21 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
     if (sel.start <= now && now < sel.end) return onPlayLive();
     if (sel.end <= now) {
       if (isCatchupEligible(sel.program, channel, new Date(now))) return onPlayCatchup(sel.program);
-      return onNotice('Catchup für diese Sendung nicht verfügbar');
+      return playVodOr(sel, () => onNotice('Catchup für diese Sendung nicht verfügbar'));
     }
-    // Not started yet: the button in the details plans (or cancels) a recording.
-    void record.toggle(channel, sel.program);
+    // Not started yet: the VOD version if there is one (recording is then the details button),
+    // otherwise plan or cancel a recording.
+    playVodOr(sel, () => void record.toggle(channel, sel.program));
   };
 
   useRemote((e) => {
-    // "Von vorn" button: OK restarts the programme, Right goes on to the people, anything else returns to the list.
-    if (restartFocus) {
-      setRestartFocus(false);
+    // Details button: OK presses it, Right goes on to the people, anything else returns to the list.
+    if (buttonFocus) {
+      setButtonFocus(false);
       if (e.key === 'ok') {
-        if (sel) onPlayCatchup(sel.program);
+        if (sel && button === 'restart') onPlayCatchup(sel.program);
+        else if (sel && button === 'record') void record.toggle(channel, sel.program);
+        else if (sel && button === 'vod' && link) onPlayVod(sel.program, link);
       } else if (e.key === 'right' && people.length > 0) {
         setPersonIdx(0);
       }
@@ -246,7 +298,8 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
     }
     switch (e.key) {
       case 'right':
-        if (restartOk) setRestartFocus(true);
+        // A record button needs the focus only when OK on the list plays the VOD instead.
+        if (button && (button !== 'record' || vodId)) setButtonFocus(true);
         else if (people.length > 0) setPersonIdx(0);
         break;
       case 'left':
@@ -352,7 +405,9 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
         timer={sel ? record.timerFor(sel.program) : undefined}
         people={people}
         personIdx={personIdx}
-        restart={restartOk ? { focused: restartFocus } : undefined}
+        button={button}
+        buttonFocused={buttonFocus}
+        vodLink={link}
       />
     </>
   );
@@ -427,7 +482,9 @@ export function ProgramDetails({
   timer,
   people,
   personIdx,
-  restart,
+  button,
+  buttonFocused,
+  vodLink,
 }: {
   item: TimedProgram | null;
   channel: TvChannel;
@@ -435,8 +492,10 @@ export function ProgramDetails({
   timer?: TimerItem;
   people: LanePerson[];
   personIdx: number | null;
-  /** Set (by the channel's programme list only) when the running programme can be played from its start. */
-  restart?: { focused: boolean };
+  /** The pressable button (channel's programme list only). */
+  button?: DetailsButton;
+  buttonFocused?: boolean;
+  vodLink?: VodLink | null;
 }) {
   // The picture follows the selection a moment later, so holding Down does not fetch one per row.
   const picUrl = useDebounced(item?.program.image_url || item?.program.icon_url || '', PIC_DELAY_MS);
@@ -453,7 +512,7 @@ export function ProgramDetails({
   const cast = castText(pr);
   const hasPeople = people.length > 0;
   // Only a fact is shown here, no key hints: a past programme that cannot be played.
-  const note = past && !catchupOk ? 'Kein Archiv für diese Sendung' : '';
+  const note = past && !catchupOk && !vodLink ? 'Kein Archiv für diese Sendung' : '';
 
   return (
     <aside className={`tv-details ${hasPeople ? 'has-people' : ''}`}>
@@ -483,11 +542,15 @@ export function ProgramDetails({
           <Fact label="Besetzung">{cast}</Fact>
         </>
       )}
-      {restart && (
-        <div className={`tv-button tv-button--small ${restart.focused ? 'is-focused' : ''}`}>⏮ Von vorn</div>
+      {vodLink && !live && <div className="tv-details__hint">▶ {vodLinkLabel(vodLink)}</div>}
+      {button === 'restart' && (
+        <div className={`tv-button tv-button--small ${buttonFocused ? 'is-focused' : ''}`}>⏮ Von vorn</div>
+      )}
+      {button === 'vod' && vodLink && (
+        <div className={`tv-button tv-button--small ${buttonFocused ? 'is-focused' : ''}`}>▶ {vodLinkLabel(vodLink)}</div>
       )}
       {future && (
-        <div className={`tv-button tv-button--small ${timer ? 'is-set' : ''}`}>
+        <div className={`tv-button tv-button--small ${timer ? 'is-set' : ''} ${buttonFocused ? 'is-focused' : ''}`}>
           <span className="tv-rec-dot" />
           {timer ? 'Aufnahme geplant' : 'Aufnehmen'}
         </div>

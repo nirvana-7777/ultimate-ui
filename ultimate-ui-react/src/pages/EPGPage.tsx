@@ -196,6 +196,7 @@ export function EPGPage() {
         onPlay={playback.playProgram}
         onCatchup={playback.playCatchup}
         onDownload={playback.download}
+        onVod={playback.playVodLink}
         onRecord={(c, p) => setRecordTarget({ channel: c, program: p })}
         onUpdateTimer={(c, p) => setRecordTarget({ channel: c, program: p })}
         onDeleteTimer={deleteTimer}

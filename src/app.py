@@ -1302,6 +1302,20 @@ def api_vod_tree(provider, content_id):
     )
 
 
+@app.route("/api/vod-link/<provider>/<vod_id>", methods=["GET"])
+def api_vod_link(provider, vod_id):
+    """Where a programme's VOD version can be played; ``target`` is null if nowhere."""
+    try:
+        target = get_ultimate_backend_client().get_vod_link(
+            _rec_provider(provider), _rec_id(vod_id)
+        )
+    except UpstreamError as e:
+        if e.status != 404:
+            raise
+        target = None
+    return jsonify({"target": target})
+
+
 # ---------------------------------------------------------------------------
 # Catchup download proxy
 # ---------------------------------------------------------------------------

@@ -482,6 +482,14 @@ class UltimateBackendClient(_BaseClient):
             "GET", path, params=params or None, timeout=max(self.timeout, 45)
         )
 
+    def get_vod_link(self, provider_id: str, vod_id: str) -> Any:
+        """Playable target of an EPG VOD reference (``provider_vod_id``)."""
+        return self._request(
+            "GET",
+            f"/api/providers/{_seg(provider_id)}/vod-link/{_seg(vod_id)}",
+            timeout=max(self.timeout, 45),
+        )
+
     # -- Recordings and timers (cloud recordings, one provider at a time) ----
     # The backend routes live in routes/recordings.py and routes/timers.py.
 
