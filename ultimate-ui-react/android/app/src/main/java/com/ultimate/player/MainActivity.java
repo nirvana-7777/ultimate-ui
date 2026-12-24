@@ -91,6 +91,12 @@ public class MainActivity extends BridgeActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (tvRemote) {
+            // Rewind reports press and release: the web app tells a long press from a short one.
+            if (event.getKeyCode() == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                if (event.getAction() == KeyEvent.ACTION_UP) emitKey("rewindUp");
+                else if (event.getRepeatCount() == 0) emitKey("rewindDown");
+                return true;
+            }
             String name = keyName(event.getKeyCode());
             if (name != null) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) emitKey(name);
@@ -119,8 +125,6 @@ public class MainActivity extends BridgeActivity {
                 return "playPause";
             case KeyEvent.KEYCODE_MEDIA_STOP:
                 return "stop";
-            case KeyEvent.KEYCODE_MEDIA_REWIND:
-                return "rewind";
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
                 return "fastForward";
             case KeyEvent.KEYCODE_LAST_CHANNEL:

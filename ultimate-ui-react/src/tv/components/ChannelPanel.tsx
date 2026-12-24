@@ -128,7 +128,7 @@ export function ChannelPanel({
         break;
     }
     return true;
-  });
+  }, { holds: ['left'] });
 
   return (
     <div

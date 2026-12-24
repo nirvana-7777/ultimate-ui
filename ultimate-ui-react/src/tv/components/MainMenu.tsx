@@ -78,7 +78,7 @@ export function SettingsMenu({ items, onClose }: { items: SettingsItem[]; onClos
     else if (e.key === 'left' && items[sel]?.previous) items[sel].previous?.();
     else if (e.key === 'back' || e.key === 'left') onClose();
     return true;
-  });
+  }, { holds: ['left'] });
 
   return (
     <div className="tv-menu" role="dialog" aria-label="Einstellungen">

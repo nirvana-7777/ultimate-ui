@@ -32,7 +32,7 @@ export function ResumeDialog({
     else if (e.key === 'ok') onChoose(order[sel]);
     else if (e.key === 'back' || e.key === 'left') onClose();
     return true;
-  });
+  }, { holds: ['left'] });
   return (
     <div className="tv-menu" role="dialog" aria-label={title}>
       <div className="tv-menu__card">

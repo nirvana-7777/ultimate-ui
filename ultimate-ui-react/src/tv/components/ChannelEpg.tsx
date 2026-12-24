@@ -57,7 +57,7 @@ function dayLabel(ms: number, now: number): string {
  * One channel's programmes, a day at a time: today and tomorrow first, further
  * days are added when the selection gets close to an edge.
  */
-function useChannelProgramme(service: EPGService, channel: TvChannel) {
+export function useChannelProgramme(service: EPGService, channel: TvChannel) {
   const base = useRef(Date.now());
   const loaded = useRef(new Set<number>());
   const range = useRef({ lo: 0, hi: 1 });
@@ -139,6 +139,8 @@ function useChannelProgramme(service: EPGService, channel: TvChannel) {
   return {
     programs,
     loading: initial && programs.length === 0,
+    /** The first two days have been asked for. */
+    settled: !initial,
     failed: failed && programs.length === 0,
     earlier,
     later,
@@ -325,7 +327,7 @@ export function ChannelEpg({ service, channel, now, onPlayLive, onPlayCatchup, o
         break;
     }
     return true;
-  });
+  }, { holds: personIdx === null ? ['left'] : [] });
 
   const first = Math.max(0, idx - ROWS_BEFORE);
   const shown = idx < 0 ? [] : programs.slice(first, first + ROWS_BEFORE + ROWS_AFTER);

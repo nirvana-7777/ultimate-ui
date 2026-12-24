@@ -251,12 +251,16 @@ export function useTvPrefs() {
     return added;
   }, []);
 
-  const markWatched = useCallback((uid: string) => {
+  /** Into the history. Separate from markWatched, so that channels zapped past do not fill it. */
+  const addRecent = useCallback((uid: string) => {
     setRecent((cur) => {
       const next = [uid, ...cur.filter((x) => x !== uid)].slice(0, RECENT_MAX);
       writeValue(RECENT_KEY, next);
       return next;
     });
+  }, []);
+
+  const markWatched = useCallback((uid: string) => {
     setLastUid((prev) => {
       writeValue(LAST_KEY, uid);
       return prev === uid ? prev : uid;
@@ -277,6 +281,7 @@ export function useTvPrefs() {
     setAudioQuality,
     toggleFavorite,
     markWatched,
+    addRecent,
   };
 }
 

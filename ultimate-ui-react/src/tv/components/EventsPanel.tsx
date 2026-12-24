@@ -118,7 +118,7 @@ export function EventsPanel({ providers, showPaid, onPlay, onMainMenu, onClose }
         break;
     }
     return true;
-  });
+  }, { holds: ['left'] });
 
   const failedHint =
     events.failed.length > 0 && !events.error

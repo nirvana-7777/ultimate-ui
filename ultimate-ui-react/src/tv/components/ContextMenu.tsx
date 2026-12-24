@@ -130,7 +130,7 @@ export function ContextMenu({ picture, channel, item, info, tracks, now, onSelec
         break;
     }
     return true;
-  });
+  }, { holds: ['left'] });
 
   const current = (k: ChoiceKind) => options[k].find((o) => o.active) ?? options[k][0];
   const heading = item?.program.title ?? info?.title ?? channel?.display_name ?? '';

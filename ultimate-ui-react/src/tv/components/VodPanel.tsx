@@ -407,7 +407,7 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
         break;
     }
     return true;
-  });
+  }, { holds: ['left'] });
 
   // ---- what is shown: the focused level and its neighbour
 

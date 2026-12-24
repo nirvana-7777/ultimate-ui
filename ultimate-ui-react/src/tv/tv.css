@@ -2118,3 +2118,97 @@ html.tv-mode body {
   border-radius: 1rem;
   margin-bottom: 1.6rem;
 }
+
+/* ---- card lanes: history (long Right) and programme (long Down) ---- */
+.tv-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 27rem;
+  overflow: hidden;
+  background: linear-gradient(0deg, var(--tv-panel-solid) 0 70%, transparent);
+}
+.tv-card {
+  position: absolute;
+  bottom: 2.4rem;
+  width: 26rem;
+  opacity: 0.7;
+  transition: left 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+}
+.tv-card.is-focused {
+  opacity: 1;
+  transform: translateY(-1rem);
+}
+.tv-card__pic {
+  position: relative;
+  height: 14.625rem;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  border: 0.25rem solid transparent;
+  background: rgba(255, 255, 255, 0.06);
+}
+.tv-card.is-focused .tv-card__pic {
+  border-color: var(--tv-accent);
+}
+.tv-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tv-card__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--tv-dim);
+}
+.tv-card__provider,
+.tv-card__channel {
+  position: absolute;
+  left: 0.6rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0 0.4rem rgba(0, 0, 0, 0.9));
+}
+.tv-card__provider {
+  top: 0.6rem;
+  max-width: 6rem;
+  max-height: 2.4rem;
+}
+.tv-card__channel {
+  bottom: 0.8rem;
+  max-width: 7rem;
+  max-height: 3.6rem;
+}
+.tv-card__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0.4rem;
+  background: rgba(255, 255, 255, 0.25);
+}
+.tv-card__progress div {
+  height: 100%;
+  background: var(--tv-accent);
+}
+.tv-card__title,
+.tv-card__time {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tv-card__title {
+  margin-top: 0.6rem;
+}
+.tv-card__time {
+  color: var(--tv-dim);
+  font-size: 1.25rem;
+}
+.tv-lane__note {
+  position: absolute;
+  bottom: 9rem;
+  width: 100%;
+  text-align: center;
+  color: var(--tv-dim);
+}

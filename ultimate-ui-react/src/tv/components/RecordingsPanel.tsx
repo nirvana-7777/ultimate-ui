@@ -113,7 +113,7 @@ export function RecordingsPanel({ providers, onPlay, onMainMenu, onClose }: Prop
         break;
     }
     return true;
-  });
+  }, { holds: ['left'] });
 
   return (
     <div className="tv-panel has-groups has-epg" role="dialog" aria-label="Aufnahmen">

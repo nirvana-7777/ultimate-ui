@@ -18,6 +18,10 @@ export type RemoteKeyName =
   | 'right'
   | 'ok'
   | 'okLong'
+  | 'leftLong'
+  | 'rightLong'
+  | 'downLong'
+  | 'rewindLong'
   | 'back'
   | 'channelUp'
   | 'channelDown'
@@ -45,11 +49,31 @@ type Handler = (e: RemoteEvent) => boolean | void;
 interface Entry {
   fn: Handler;
   modal: boolean;
+  holds: () => readonly HoldKey[];
 }
+
+/** Keys that can have a long press. A screen lists the ones it wants (useRemote's `holds`). */
+export type HoldKey = 'left' | 'right' | 'down' | 'rewind';
 
 const stack: Entry[] = [];
 
+/** Long Left opens this from every screen that lists 'left' in its holds. */
+let longLeft: (() => void) | null = null;
+
+export function useMainMenuShortcut(open: () => void) {
+  useEffect(() => {
+    longLeft = open;
+    return () => {
+      longLeft = null;
+    };
+  }, [open]);
+}
+
 export function dispatchRemote(e: RemoteEvent): boolean {
+  if (e.key === 'leftLong') {
+    longLeft?.();
+    return true;
+  }
   for (let i = stack.length - 1; i >= 0; i--) {
     const entry = stack[i];
     const handled = entry.fn(e) === true;
@@ -78,6 +102,15 @@ const NATIVE_KEYS: Record<string, RemoteKeyName> = {
 };
 
 export function dispatchNativeKey(name: string): boolean {
+  // Rewind arrives as two events (MainActivity), so that a long press can be told from a short one.
+  if (name === 'rewindDown') {
+    press('rewind', false);
+    return true;
+  }
+  if (name === 'rewindUp') {
+    release('rewind');
+    return true;
+  }
   const key = NATIVE_KEYS[name];
   return key ? dispatchRemote({ key }) : false;
 }
@@ -116,6 +149,50 @@ const REPEATING: ReadonlySet<RemoteKeyName> = new Set(['up', 'down', 'left', 'ri
 
 const LONG_PRESS_MS = 600;
 
+const topEntry = (): Entry | undefined => stack[stack.length - 1];
+
+/** A pressed key whose short action waits for the release, because holding it means something else. */
+let held: { key: HoldKey; timer: number; fired: boolean } | null = null;
+/** The screen on which the last arrow press started: its repeats must not reach another one. */
+let pressedOn: Entry | undefined;
+
+function cancelHeld() {
+  if (held) window.clearTimeout(held.timer);
+  held = null;
+}
+
+function press(key: RemoteKeyName, repeat: boolean) {
+  if (held) {
+    if (held.key === key) return;
+    // Another key while one is still down: the first one was a short press.
+    release(held.key);
+  }
+  const top = topEntry();
+  if (repeat) {
+    if (REPEATING.has(key) && top === pressedOn) dispatchRemote({ key });
+    return;
+  }
+  pressedOn = top;
+  const hold = top?.holds().find((h) => h === key);
+  if (!hold) {
+    dispatchRemote({ key });
+    return;
+  }
+  const state = { key: hold, fired: false, timer: 0 };
+  state.timer = window.setTimeout(() => {
+    state.fired = true;
+    dispatchRemote({ key: `${hold}Long` });
+  }, LONG_PRESS_MS);
+  held = state;
+}
+
+function release(key: RemoteKeyName) {
+  if (!held || held.key !== key) return;
+  const { fired } = held;
+  cancelHeld();
+  if (!fired) dispatchRemote({ key });
+}
+
 const isEditable = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
 
@@ -149,12 +226,15 @@ export function installRemote(): () => void {
     const key = DOM_KEYS[e.key];
     if (!key) return;
     e.preventDefault();
-    if (e.repeat && !REPEATING.has(key)) return;
-    dispatchRemote({ key });
+    press(key, e.repeat);
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter') {
+      const key = DOM_KEYS[e.key];
+      if (key) release(key);
+      return;
+    }
     e.preventDefault();
     window.clearTimeout(okTimer);
     if (okDown && !okLongFired) dispatchRemote({ key: 'ok' });
@@ -164,6 +244,7 @@ export function installRemote(): () => void {
   const onBlur = () => {
     window.clearTimeout(okTimer);
     okDown = false;
+    cancelHeld();
   };
 
   window.addEventListener('keydown', onKeyDown, true);
@@ -174,6 +255,7 @@ export function installRemote(): () => void {
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('blur', onBlur);
     window.clearTimeout(okTimer);
+    cancelHeld();
   };
 }
 
@@ -182,13 +264,18 @@ export function installRemote(): () => void {
  * this handler ever sees a key: overlays are modal, the plain "watching TV"
  * layer is not. Return true when the key was used.
  */
-export function useRemote(handler: Handler, opts: { modal?: boolean; active?: boolean } = {}) {
-  const { modal = true, active = true } = opts;
+export function useRemote(
+  handler: Handler,
+  opts: { modal?: boolean; active?: boolean; holds?: readonly HoldKey[] } = {}
+) {
+  const { modal = true, active = true, holds = [] } = opts;
+  const holdsRef = useRef(holds);
+  holdsRef.current = holds;
   const ref = useRef(handler);
   ref.current = handler;
   useEffect(() => {
     if (!active) return;
-    const entry: Entry = { fn: (e) => ref.current(e), modal };
+    const entry: Entry = { fn: (e) => ref.current(e), modal, holds: () => holdsRef.current };
     stack.push(entry);
     return () => {
       const i = stack.indexOf(entry);

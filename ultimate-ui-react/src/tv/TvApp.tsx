@@ -15,7 +15,9 @@ import {
   toTimed,
   useTvPrefs,
 } from './data';
-import { dispatchNativeKey, installRemote, useRemote } from './remote';
+import { dispatchNativeKey, installRemote, useMainMenuShortcut, useRemote } from './remote';
+import { EpgLane, HistoryLane } from './components/Lanes';
+import { isRestartEligible } from '@/lib/catchup';
 import { SCRUB_COMMIT_MS, useTransport } from './transport';
 import { AUDIO_LANGUAGES, AUDIO_QUALITIES } from './tracks';
 import { ChannelPanel } from './components/ChannelPanel';
@@ -56,13 +58,15 @@ import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context' | 'history' | 'epgLane';
 
 /** The favourites (and with them "Neu" in the menu) are loaded this long after the start. */
 const FAVORITES_DELAY_MS = 30_000;
 const BANNER_MS = 5000;
 const ZAP_COMMIT_MS = 350;
 const TOAST_MS = 2600;
+/** A channel counts as watched (history) after this long. */
+const RECENT_AFTER_MS = 10_000;
 const EXIT_WINDOW_MS = 2000;
 /** The channel list refreshes itself in the background: every few hours, and after the TV woke up. */
 const CATALOG_REFRESH_MS = 6 * 3_600_000;
@@ -249,6 +253,23 @@ export default function TvApp() {
     `${playback.state.channel?.uid ?? ''}|${playback.state.catchup?.start_time ?? ''}|${playback.state.recording?.key ?? ''}|${playback.state.event?.key ?? ''}|${playback.state.vod?.key ?? ''}|${playback.state.timeshift ? 'ts' : ''}`
   );
   keepBanner.current = nonLive && (transport.status?.playing === false || transport.barFocus);
+
+  const { addRecent } = prefs;
+  const watchedUid = current?.uid;
+  useEffect(() => {
+    if (!watchedUid) return;
+    const t = window.setTimeout(() => addRecent(watchedUid), RECENT_AFTER_MS);
+    return () => window.clearTimeout(t);
+  }, [watchedUid, addRecent]);
+
+  /** The history lane: newest first, without the channel on screen. */
+  const history = useMemo(() => {
+    const byUid = new Map(channels.map((c) => [c.uid, c]));
+    return prefs.recent
+      .filter((u) => u !== watchedUid)
+      .map((u) => byUid.get(u))
+      .filter((c): c is TvChannel => !!c);
+  }, [channels, prefs.recent, watchedUid]);
 
   // ------------------------------------------------------------- actions
 
@@ -658,6 +679,30 @@ export default function TvApp() {
       .catch(() => showToast('Wiedergabe-Info nicht verfügbar'));
   }, [backend, showToast]);
 
+  const openMainMenu = useCallback(() => {
+    setBannerOn(false);
+    setLayer('main');
+  }, []);
+  useMainMenuShortcut(openMainMenu);
+
+  /** Starts the running programme of the channel on screen from its beginning. */
+  const restartCurrent = () => {
+    const program = current ? epg.nowNext(current, Date.now()).now?.program : undefined;
+    if (!current || !program || !isRestartEligible(program, current)) {
+      showToast('Restart für diese Sendung nicht möglich');
+      return;
+    }
+    void playback.playCatchup(current, program);
+    showBanner();
+  };
+
+  const openLane = (lane: 'history' | 'epgLane') => {
+    if (lane === 'history' && !history.length) return showToast('Noch keine zuletzt gesehenen Sender');
+    if (lane === 'epgLane' && !current) return;
+    setBannerOn(false);
+    setLayer(lane);
+  };
+
   const lookupNumber = (value: string) => channels.find((c) => c.number === Number(value)) ?? null;
 
   const commitNumber = useCallback(() => {
@@ -749,7 +794,17 @@ export default function TvApp() {
         case 'rewind':
           if (nonLive) seekBy(-1);
           else if (canTimeshift) void startTimeshift(-10_000, false);
-          return nonLive || canTimeshift;
+          else restartCurrent();
+          return true;
+        case 'rewindLong':
+          restartCurrent();
+          return true;
+        case 'rightLong':
+          openLane('history');
+          return true;
+        case 'downLong':
+          openLane('epgLane');
+          return true;
         case 'fastForward':
           if (nonLive) seekBy(1);
           return nonLive;
@@ -805,7 +860,8 @@ export default function TvApp() {
           return false;
       }
     },
-    { modal: false, active: layer === 'none' }
+    // Holding a key only means something in live TV: in a video, Left / Right keep seeking.
+    { modal: false, active: layer === 'none', holds: nonLive ? [] : ['left', 'right', 'down', 'rewind'] }
   );
 
   const langIdx = Math.max(0, AUDIO_LANGUAGES.findIndex((l) => l.code === prefs.audioLang));
@@ -972,6 +1028,41 @@ export default function TvApp() {
             showBanner();
           }}
           onToggleFavorite={toggleFavorite}
+          onNotice={showToast}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'history' && (
+        <HistoryLane
+          channels={history}
+          providers={catalog.providers}
+          epg={epg}
+          now={now}
+          onPlay={(channel) => {
+            closeLayer();
+            select(channel);
+          }}
+          onClose={closeLayer}
+        />
+      )}
+
+      {layer === 'epgLane' && current && (
+        <EpgLane
+          service={service}
+          channel={current}
+          providers={catalog.providers}
+          now={now}
+          onPlayLive={() => {
+            closeLayer();
+            select(current);
+          }}
+          onPlayCatchup={(program) => {
+            closeLayer();
+            void playback.playCatchup(current, program);
+            showBanner();
+          }}
+          onPlayVod={openProgramVod}
           onNotice={showToast}
           onClose={closeLayer}
         />
