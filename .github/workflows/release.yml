@@ -34,6 +34,28 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: Build signed APK and version.json
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_FILE: ${{ runner.temp }}/ultimatetv.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION: ${{ steps.get_version.outputs.VERSION_NUMBER }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::Secret KEYSTORE_BASE64 is missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
+          npm ci
+          (cd ultimate-ui-react && npm ci && npm run android:sync && cd android && bash ./gradlew assembleRelease)
+          mkdir out
+          cp ultimate-ui-react/android/app/build/outputs/apk/release/app-release.apk out/UltimateTV.apk
+          IFS=. read -r MA MI PA <<< "$VERSION"
+          printf '{"versionCode":%d,"versionName":"%s","apkUrl":"UltimateTV.apk","sha256":"%s"}\n' \
+            $((MA*10000+MI*100+PA)) "$VERSION" "$(sha256sum out/UltimateTV.apk | cut -d' ' -f1)" > out/version.json
+
       # The changelog comes from GitHub's generated release notes (generate_release_notes
       # below). The old step wrote `git log` output into $GITHUB_ENV with a fixed "EOF"
       # delimiter and pasted it into a shell script and a JSON string; a commit subject
@@ -65,6 +87,8 @@ jobs:
           prerelease: false
           generate_release_notes: true
           files: |
+            out/UltimateTV.apk
+            out/version.json
             README.md
             CHANGES.md
             LICENSE

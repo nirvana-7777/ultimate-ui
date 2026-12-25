@@ -25,6 +25,7 @@ import { ChannelPanel } from './components/ChannelPanel';
 import { Guide } from './components/Guide';
 import { ContextMenu, type ContextInfo } from './components/ContextMenu';
 import { InfoBanner } from './components/InfoBanner';
+import { useUpdate } from '@/lib/update';
 import { MainMenu, SettingsMenu, type MainMenuTarget, type SettingsItem } from './components/MainMenu';
 import { NumberEntry, VideoStatus } from './components/Overlays';
 import { TransportBar, type TransportKind } from './components/TransportBar';
@@ -122,6 +123,7 @@ export default function TvApp() {
 
   const bannerTimer = useRef<number>();
   const toastTimer = useRef<number>();
+  const update = useUpdate();
   const zapTimer = useRef<number>();
   const exitArmed = useRef(false);
   const exitTimer = useRef<number>();
@@ -904,6 +906,20 @@ export default function TvApp() {
           },
         ]
       : []),
+    {
+      label: 'App-Version',
+      value: update.busy
+        ? 'Lädt…'
+        : update.info?.available
+          ? `${update.info.latest} installieren`
+          : update.info?.current ?? 'Nach Updates suchen',
+      action: () => {
+        if (update.busy) return;
+        const fail = (err: Error) => showToast(err.message);
+        if (update.info?.available) update.install(update.info).catch(fail);
+        else update.check().then((r) => r && !r.available && showToast('UltimateTV ist aktuell')).catch(fail);
+      },
+    },
   ];
 
   // ---------------------------------------------------------------- render
@@ -1121,7 +1137,7 @@ export default function TvApp() {
         />
       )}
 
-      {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} fresh={hasNewEpisodes} />}
+      {layer === 'main' && <MainMenu onSelect={openMainTarget} onClose={closeLayer} fresh={hasNewEpisodes} update={update.info?.available} />}
 
       {layer === 'events' && (
         <EventsPanel

@@ -10,6 +10,7 @@ import { RecordingsPage } from './pages/RecordingsPage';
 import { EventsPage } from './pages/EventsPage';
 import { BookmarksPage } from './pages/BookmarksPage';
 import { FavoritesPage } from './pages/FavoritesPage';
+import { UpdateBanner } from './components/native/UpdateBanner';
 import { ThemeProvider } from './hooks/useTheme';
 import { ToastProvider } from './lib/toast';
 
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Layout>
+        <UpdateBanner />
       </ToastProvider>
     </ThemeProvider>
   );

@@ -24,11 +24,14 @@ export function MainMenu({
   onSelect,
   onClose,
   fresh = false,
+  update = false,
 }: {
   onSelect(target: MainMenuTarget): void;
   onClose(): void;
   /** A favourite series has a new episode: Bookmarks and Favorites say so. */
   fresh?: boolean;
+  /** A newer app version exists. */
+  update?: boolean;
 }) {
   const [sel, setSel] = useState(0);
   useRemote((e) => {
@@ -51,6 +54,7 @@ export function MainMenu({
           >
             <span>{it.label}</span>
             {fresh && (it.id === 'bookmarks' || it.id === 'favs') && <em className="tv-menu-new">Neu</em>}
+            {update && it.id === 'settings' && <em className="tv-menu-new">Update</em>}
           </div>
         ))}
       </div>
