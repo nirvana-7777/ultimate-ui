@@ -4,8 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="bump version">
-      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/tsconfig.json" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/tsconfig.json" afterDir="false" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="tsconfig">
+      <change beforePath="$PROJECT_DIR$/src/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ultimate-ui-react/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/ultimate-ui-react/package.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -80,14 +81,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00259" summary="timeshift ui">
-      <option name="closed" value="true" />
-      <created>1796729606069</created>
-      <option name="number" value="00259" />
-      <option name="presentableId" value="LOCAL-00259" />
-      <option name="project" value="LOCAL" />
-      <updated>1796729606069</updated>
     </task>
     <task id="LOCAL-00260" summary="timeshift androidtv">
       <option name="closed" value="true" />
@@ -473,14 +466,21 @@
       <option name="project" value="LOCAL" />
       <updated>1798311466120</updated>
     </task>
-    <option name="localTasksCounter" value="308" />
+    <task id="LOCAL-00308" summary="tsconfig">
+      <option name="closed" value="true" />
+      <created>1798312594018</created>
+      <option name="number" value="00308" />
+      <option name="presentableId" value="LOCAL-00308" />
+      <option name="project" value="LOCAL" />
+      <updated>1798312594018</updated>
+    </task>
+    <option name="localTasksCounter" value="309" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="local timeshift" />
     <MESSAGE value="local index" />
     <MESSAGE value="local recording" />
     <MESSAGE value="config" />
@@ -505,6 +505,7 @@
     <MESSAGE value="tv lane" />
     <MESSAGE value="apk update" />
     <MESSAGE value="bump version" />
-    <option name="LAST_COMMIT_MESSAGE" value="bump version" />
+    <MESSAGE value="tsconfig" />
+    <option name="LAST_COMMIT_MESSAGE" value="tsconfig" />
   </component>
 </project>
