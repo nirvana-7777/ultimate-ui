@@ -17,8 +17,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hook-form": "^7.93.0",
-    "react-router-dom": "^7.18.7",
-    "shaka-player": "^5.3.7"
+    "react-router-dom": "^7.18.8",
+    "shaka-player": "^5.3.8"
   },
   "devDependencies": {
     "@types/react": "^18.3.11",
