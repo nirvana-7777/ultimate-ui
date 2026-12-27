@@ -79,14 +79,6 @@
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
     </task>
-    <task id="LOCAL-00264" summary="timeshift tv restart">
-      <option name="closed" value="true" />
-      <created>1796889499119</created>
-      <option name="number" value="00264" />
-      <option name="presentableId" value="LOCAL-00264" />
-      <option name="project" value="LOCAL" />
-      <updated>1796889499119</updated>
-    </task>
     <task id="LOCAL-00265" summary="local recordings">
       <option name="closed" value="true" />
       <created>1797099412315</created>
@@ -471,11 +463,30 @@
       <option name="project" value="LOCAL" />
       <updated>1798317060442</updated>
     </task>
-    <option name="localTasksCounter" value="313" />
+    <task id="LOCAL-00313" summary="bump version">
+      <option name="closed" value="true" />
+      <created>1798360881472</created>
+      <option name="number" value="00313" />
+      <option name="presentableId" value="LOCAL-00313" />
+      <option name="project" value="LOCAL" />
+      <updated>1798360881472</updated>
+    </task>
+    <option name="localTasksCounter" value="314" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="local index" />
