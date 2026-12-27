@@ -6,7 +6,7 @@ black==26.10.1
 flake8==6.1.0
 mypy==1.7.0
 isort==5.12.0
-pre-commit==3.5.0
+pre-commit==4.7.0
 watchdog==7.1.1
 ipython==8.17.2
 requests_mock==1.12.1
