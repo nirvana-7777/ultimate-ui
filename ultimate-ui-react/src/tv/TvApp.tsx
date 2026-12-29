@@ -31,6 +31,8 @@ import { NumberEntry, VideoStatus } from './components/Overlays';
 import { TransportBar, type TransportKind } from './components/TransportBar';
 import { EventsPanel } from './components/EventsPanel';
 import { RecordingsPanel } from './components/RecordingsPanel';
+import { SearchPanel } from './components/SearchPanel';
+import { clearSearch } from '@/lib/search';
 import { VodPanel, deepLinkNav, type VodNav } from './components/VodPanel';
 import { setVodShowPaid } from './vod';
 import { BookmarksPanel, type BookmarksNav } from './components/BookmarksPanel';
@@ -60,7 +62,7 @@ import { eventState, type EventItem } from '@/lib/events';
 import { GROUP_ALL, GROUP_FAVORITES, GROUP_RECENT, type TvChannel, type TvGroup } from './types';
 import './tv.css';
 
-type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context' | 'history' | 'epgLane' | 'vodLane';
+type Layer = 'none' | 'panel' | 'guide' | 'main' | 'events' | 'recordings' | 'vod' | 'search' | 'bookmarks' | 'favorites' | 'resume' | 'settings' | 'number' | 'context' | 'history' | 'epgLane' | 'vodLane';
 
 /** The favourites (and with them "Neu" in the menu) are loaded this long after the start. */
 const FAVORITES_DELAY_MS = 30_000;
@@ -145,6 +147,7 @@ export default function TvApp() {
   useEffect(() => {
     setVodShowPaid(prefs.showPaid);
     vodStore.current = null;
+    clearSearch();
   }, [prefs.showPaid]);
 
   // Preferred audio language and quality: the native player starts every stream with them.
@@ -669,7 +672,12 @@ export default function TvApp() {
         case 'settings':
           setLayer('settings');
           break;
+        case 'search':
+          setLayer('search');
+          break;
         case 'vod':
+          // Search results use the VOD panel too: VOD from the menu starts at the tree again.
+          if (vodStore.current?.levels[0].title === 'Suche') vodStore.current = null;
           setLayer('vod');
           break;
         default:
@@ -1158,6 +1166,18 @@ export default function TvApp() {
         />
       )}
 
+      {layer === 'search' && (
+        <SearchPanel
+          providers={catalog.providers}
+          onOpen={(nav) => {
+            vodStore.current = nav;
+            setLayer('vod');
+          }}
+          onMainMenu={() => setLayer('main')}
+          onClose={closeLayer}
+        />
+      )}
+
       {layer === 'vod' && (
         <VodPanel
           providers={catalog.providers}
@@ -1166,7 +1186,7 @@ export default function TvApp() {
           onOptions={(item) => openOptions(item, 'vod')}
           onFavorite={toggleVodFavorite}
           onMainMenu={() => setLayer('main')}
-          onClose={closeLayer}
+          onClose={() => (vodStore.current?.levels[0].title === 'Suche' ? setLayer('search') : closeLayer())}
         />
       )}
 

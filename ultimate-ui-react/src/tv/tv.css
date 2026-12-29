@@ -2238,3 +2238,8 @@ html.tv-mode body {
   padding: 2.4rem;
   object-fit: contain;
 }
+
+/* Search */
+.tv-search { max-height: 90vh; overflow-y: auto; }
+.tv-search__input { width: 100%; background: transparent; border: 0; outline: 0; color: inherit; font: inherit; }
+.tv-search__status { padding: 1rem; opacity: 0.7; }

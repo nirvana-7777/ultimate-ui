@@ -264,7 +264,8 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
         patch(at, ref, (l) => {
           const known = new Set(l.entries.map((e) => e.key));
           // A later page can hold an earlier season: sort the whole list, the selection stays on its entry.
-          const entries = sortVodEntries([...l.entries, ...page.entries.filter((e) => !known.has(e.key))]);
+          const all = [...l.entries, ...page.entries.filter((e) => !known.has(e.key))];
+          const entries = ref.search ? all : sortVodEntries(all);
           const selKey = l.entries[l.sel]?.key;
           const sel = selKey ? entries.findIndex((e) => e.key === selKey) : -1;
           return {
@@ -430,7 +431,7 @@ export function VodPanel({ providers, store, onPlay, onOptions, onFavorite, onMa
     <div className={`tv-panel tv-vod ${rightRich ? 'is-rich' : ''}`} role="dialog" aria-label="VOD">
       <div className="tv-vod__head">
         <div className="tv-vod__crumbs">
-          <b>VOD</b>
+          <b>{levels[0].title}</b>
           {crumbs.cut && <span> › …</span>}
           {crumbs.trail.map((t, i) => (
             <span key={`${i}:${t}`}>

@@ -570,6 +570,7 @@ def _env_override_warnings(submitted: Dict[str, Any]) -> list:
 @app.route("/events", methods=["GET"])
 @app.route("/bookmarks", methods=["GET"])
 @app.route("/favorites", methods=["GET"])
+@app.route("/search", methods=["GET"])
 def spa_index():
     return render_template("spa.html")
 
@@ -1298,6 +1299,21 @@ def api_vod_tree(provider, content_id):
     return jsonify(
         get_ultimate_backend_client().list_vod_node(
             _rec_provider(provider), _vod_node_id(content_id), cursor or None, size
+        )
+    )
+
+
+@app.route("/api/search/<provider>", methods=["GET"])
+def api_search(provider):
+    query = (request.args.get("q") or "").strip()
+    if not query or len(query) > 200:
+        raise ClientError("q must have 1 to 200 characters")
+    cursor = (request.args.get("cursor") or "").strip()
+    if len(cursor) > 2048:
+        raise ClientError("cursor is too long")
+    return jsonify(
+        get_ultimate_backend_client().search_vod(
+            _rec_provider(provider), query, cursor or None
         )
     )
 

@@ -482,6 +482,20 @@ class UltimateBackendClient(_BaseClient):
             "GET", path, params=params or None, timeout=max(self.timeout, 45)
         )
 
+    def search_vod(
+        self, provider_id: str, query: str, cursor: Optional[str] = None
+    ) -> Any:
+        """One provider's VOD search (the UI asks every provider on its own)."""
+        params = {"q": query}
+        if cursor:
+            params["cursor"] = cursor
+        return self._request(
+            "GET",
+            f"/api/providers/{_seg(provider_id)}/vod/search",
+            params=params,
+            timeout=max(self.timeout, 25),
+        )
+
     def get_vod_link(self, provider_id: str, vod_id: str) -> Any:
         """Playable target of an EPG VOD reference (``provider_vod_id``)."""
         return self._request(

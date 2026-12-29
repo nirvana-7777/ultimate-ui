@@ -19,6 +19,8 @@ export interface VodProviderNode {
   provider: string;
   name: string;
   logo?: string;
+  /** Search results: opening the provider shows its hits for this text. */
+  search?: string;
 }
 
 /** A browsable node: category, collection, series, season ... */
@@ -74,16 +76,18 @@ export interface NodeRef {
   provider: string;
   /** '' = the provider's root. */
   contentId: string;
+  /** Set: the node is the provider's search result for this text, not a folder of the tree. */
+  search?: string;
 }
 
 export function childRef(node: VodNode | undefined): NodeRef | null {
   if (!node) return null;
-  if (node.kind === 'provider') return { provider: node.provider, contentId: '' };
+  if (node.kind === 'provider') return { provider: node.provider, contentId: '', search: node.search };
   if (node.kind === 'category') return { provider: node.provider, contentId: node.id };
   return null;
 }
 
-export const refKey = (r: NodeRef) => `${r.provider}\u0000${r.contentId}`;
+export const refKey = (r: NodeRef) => `${r.provider}\u0000${r.contentId}\u0000${r.search ?? ''}`;
 
 // ------------------------------------------------------------ normalising
 
@@ -219,6 +223,8 @@ export function sortVodEntries(entries: VodNode[]): VodNode[] {
 
 const PAGE_TTL_MS = 10 * 60_000;
 const REQUEST_TIMEOUT_MS = 25_000;
+/** How long a search waits for one provider. The others are shown as they answer. */
+export const SEARCH_TIMEOUT_MS = 20_000;
 
 const seg = encodeURIComponent;
 
@@ -247,10 +253,14 @@ const MAX_SKIPPED_PAGES = 6;
 
 async function requestPage(ref: NodeRef, cursor: string | null): Promise<any> {
   const ctl = new AbortController();
-  const timer = window.setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+  const timer = window.setTimeout(() => ctl.abort(), ref.search ? SEARCH_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
   try {
-    const q = cursor ? `?cursor=${seg(cursor)}` : '';
-    return await api.get<any>(`${nodePath(ref.provider, ref.contentId)}${q}`, { signal: ctl.signal });
+    const params = new URLSearchParams();
+    if (ref.search) params.set('q', ref.search);
+    if (cursor) params.set('cursor', cursor);
+    const path = ref.search ? `/api/search/${seg(ref.provider)}` : nodePath(ref.provider, ref.contentId);
+    const q = params.toString() ? `?${params}` : '';
+    return await api.get<any>(`${path}${q}`, { signal: ctl.signal });
   } catch (e) {
     if (ctl.signal.aborted) throw new Error('Zeitüberschreitung beim Laden');
     throw e;
@@ -283,7 +293,8 @@ async function fetchPage(ref: NodeRef, cursor: string | null): Promise<VodPageRe
     next = nextCursor;
   }
   // The backend total still counts the hidden items, so it is not shown while they are filtered.
-  return { entries: sortVodEntries(entries), nextCursor, total: showPaid ? total : null };
+  // Search hits keep the provider's ranking.
+  return { entries: ref.search ? entries : sortVodEntries(entries), nextCursor, total: showPaid ? total : null };
 }
 
 /**
@@ -291,7 +302,7 @@ async function fetchPage(ref: NodeRef, cursor: string | null): Promise<VodPageRe
  * the provider probe share it); later pages always go to the server. Concurrent calls share one request.
  */
 export function loadVodPage(ref: NodeRef, cursor: string | null = null): Promise<VodPageResult> {
-  const key = `${refKey(ref)}\u0000${cursor ?? ''}`;
+  const key = `${refKey(ref)}\u0001${cursor ?? ''}`;
   if (!cursor) {
     const hit = pages.get(key);
     if (hit && Date.now() - hit.at < PAGE_TTL_MS) return Promise.resolve(hit.page);
@@ -310,7 +321,7 @@ export function loadVodPage(ref: NodeRef, cursor: string | null = null): Promise
 
 /** The cached first page, if it is still fresh (lets the panel paint without a spinner). */
 export function cachedVodPage(ref: NodeRef): VodPageResult | null {
-  const hit = pages.get(`${refKey(ref)}\u0000`);
+  const hit = pages.get(`${refKey(ref)}\u0001`);
   return hit && Date.now() - hit.at < PAGE_TTL_MS ? hit.page : null;
 }
 

@@ -5,6 +5,7 @@ import { ConfigPage } from './pages/ConfigPage';
 import { ProvidersPage } from './pages/ProvidersPage';
 import { MonitoringPage } from './pages/MonitoringPage';
 import { MappingPage } from './pages/MappingPage';
+import { SearchPage } from './pages/SearchPage';
 import { VodPage } from './pages/VodPage';
 import { RecordingsPage } from './pages/RecordingsPage';
 import { EventsPage } from './pages/EventsPage';
@@ -22,6 +23,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<EPGPage />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/search" element={<SearchPage />} />
             <Route path="/vod" element={<VodPage />} />
             <Route path="/bookmarks" element={<BookmarksPage />} />
             <Route path="/favorites" element={<FavoritesPage />} />

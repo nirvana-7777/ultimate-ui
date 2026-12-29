@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useRemote } from '../remote';
 import { clamp } from '../format';
 
-export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favs' | 'settings';
+export type MainMenuTarget = 'channels' | 'favorites' | 'guide' | 'search' | 'events' | 'recordings' | 'vod' | 'bookmarks' | 'favs' | 'settings';
 
 const ENTRIES: { id: MainMenuTarget; label: string; sub?: boolean }[] = [
   { id: 'channels', label: 'Kanäle' },
   { id: 'favorites', label: 'Lieblingssender', sub: true },
   { id: 'guide', label: 'Programmführer', sub: true },
+  { id: 'search', label: 'Suche' },
   { id: 'events', label: 'Events' },
   { id: 'recordings', label: 'Aufnahmen' },
   { id: 'vod', label: 'VOD' },
