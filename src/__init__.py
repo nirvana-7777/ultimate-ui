@@ -10,7 +10,7 @@ from .api_client import (
 )
 from .config import Config, ConfigError
 
-__version__ = "2.6.7"
+__version__ = "2.6.8"
 
 __all__ = [
     "Config",
