@@ -17,7 +17,13 @@ export function traceStart(key: string): void {
 
 /** Marks of superseded channels are ignored. */
 export function traceMark(key: string, name: string): void {
-  if (trace?.key === key) trace.marks.push(`${name}=${Math.round(performance.now() - trace.t0)}`);
+  // Each name once: the first occurrence is the one that counts.
+  if (trace?.key === key && !trace.marks.some((m) => m.startsWith(`${name}=`))) trace.marks.push(`${name}=${Math.round(performance.now() - trace.t0)}`);
+}
+
+/** A milestone reported by the player. It belongs to the trace only once the stream was handed over. */
+export function tracePlayer(name: string): void {
+  if (trace?.marks.some((m) => m.startsWith('play='))) traceMark(trace.key, name);
 }
 
 /** The finished line, or null when nothing was handed to the player. */

@@ -31,7 +31,7 @@ export interface PluginListenerHandle {
 }
 
 export interface EmbeddedStateEvent {
-  state: 'buffering' | 'firstframe' | 'playing' | 'ended' | 'error' | 'stopped';
+  state: 'buffering' | 'firstframe' | 'mark' | 'playing' | 'ended' | 'error' | 'stopped';
   message?: string;
 }
 

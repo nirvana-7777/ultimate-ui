@@ -15,6 +15,7 @@ import { formatEpisode, normalizeProgramFields } from '@/lib/programMeta';
 import { mergeDuplicateSlots } from '@/lib/programMerge';
 import { DRM_HEADER, parseDrmHeader, type DrmInfo } from '@/lib/drm';
 import { fetchStreamUrl, resolveManifest } from '@/services/manifestService';
+import { traceMark } from '@/lib/zapTrace';
 
 export interface EPGServiceConfig {
   timezone: string;
@@ -309,6 +310,7 @@ export class EPGService {
     // is only trusted for a few minutes.
     const cached = this.cache.getManifest(channel.provider, channel.id);
     if (cached && Date.now() - (cached.__fetched_at || 0) < MANIFEST_TTL_MS) {
+      traceMark(`${channel.provider}|${channel.id}`, 'cached');
       return { manifest: cached };
     }
 
@@ -322,6 +324,7 @@ export class EPGService {
         return { manifest: null, error: `http-${resp.status}` };
       }
       const manifest = await resp.json();
+      traceMark(`${channel.provider}|${channel.id}`, 'manifest');
       // DRM-protected streams carry their license config in a response
       // header; unencrypted ones do not. Keep the raw value with the manifest.
       manifest.__drm_header = resp.headers.get(DRM_HEADER);
@@ -335,6 +338,7 @@ export class EPGService {
       }
       if (encrypted) {
         manifest.__stream_url = await fetchStreamUrl(url, base.replace(/\/+$/, ''));
+        traceMark(`${channel.provider}|${channel.id}`, 'url');
       }
       manifest.__fetched_at = Date.now();
       this.cache.setManifest(channel.provider, channel.id, manifest);

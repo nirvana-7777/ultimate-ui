@@ -12,7 +12,7 @@ import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
 import { prefetchImages } from '@/lib/imageCache';
 import { pictureDown, pictureUp, whenPicture } from '@/lib/pictureGate';
-import { traceEnd, traceMark, traceStart } from '@/lib/zapTrace';
+import { traceEnd, traceMark, tracePlayer, traceStart } from '@/lib/zapTrace';
 import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
 import { isRestartEligible } from '@/lib/catchup';
 import { START_AT_WINDOW_START_MS } from '@/lib/timeshift';
@@ -449,6 +449,10 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
           const line = traceEnd(end);
           if (line) void backend.log(line).catch(() => undefined);
         };
+        if (e.state === 'mark') {
+          if (e.message) tracePlayer(e.message);
+          return;
+        }
         if (e.state === 'firstframe') shown('frame');
         else if (e.state === 'error') shown('error');
         // Audio-only channels never render a frame.

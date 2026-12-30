@@ -28,6 +28,9 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.source.LoadEventInfo;
+import androidx.media3.exoplayer.source.MediaLoadData;
 import androidx.media3.ui.PlayerView;
 
 import com.getcapacitor.JSArray;
@@ -75,6 +78,30 @@ public class NativePlayerPlugin extends Plugin {
     private PlayerView embeddedView;
     private ExoPlayer embedded;
     private final PlayerSupport.PlaybackProbe probe = new PlayerSupport.PlaybackProbe();
+
+    /** Start-up milestones of the current stream, each reported once (for the zap timing line). */
+    private final java.util.Set<String> sentMarks = new java.util.HashSet<>();
+    private final AnalyticsListener zapMarks = new AnalyticsListener() {
+        @Override
+        public void onLoadCompleted(@NonNull EventTime time, @NonNull LoadEventInfo info, @NonNull MediaLoadData data) {
+            if (data.dataType == C.DATA_TYPE_MANIFEST) mark("mpd");
+            else if (data.dataType == C.DATA_TYPE_MEDIA) mark("segment");
+        }
+
+        @Override
+        public void onDrmKeysLoaded(@NonNull EventTime time) {
+            mark("license");
+        }
+
+        @Override
+        public void onVideoDecoderInitialized(@NonNull EventTime time, @NonNull String name, long at, long duration) {
+            mark("decoder");
+        }
+
+        private void mark(String name) {
+            if (sentMarks.add(name)) emitState("mark", name);
+        }
+    };
     /** Waits for the first real timeline of the item just started, to seek to its start position. */
     private PlayerSupport.StartAt pendingStart;
     /** Something was playing when the app went to the background: rejoin on resume. */
@@ -204,6 +231,7 @@ public class NativePlayerPlugin extends Plugin {
 
         embedded = PlayerSupport.playerBuilder(activity).build();
         embedded.addAnalyticsListener(probe);
+        embedded.addAnalyticsListener(zapMarks);
         embedded.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {
@@ -275,6 +303,7 @@ public class NativePlayerPlugin extends Plugin {
     public void embeddedPlay(PluginCall call) {
         final org.json.JSONObject request = call.getData();
         getActivity().runOnUiThread(() -> {
+            sentMarks.clear();
             try {
                 ensureEmbedded();
                 MediaItem item = PlayerSupport.buildMediaItem(request, message -> emitState("error", message));

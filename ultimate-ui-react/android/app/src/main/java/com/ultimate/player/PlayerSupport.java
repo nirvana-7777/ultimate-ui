@@ -63,7 +63,7 @@ final class PlayerSupport {
     static ExoPlayer.Builder playerBuilder(Context context) {
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(context).setEnableDecoderFallback(true);
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(15_000, 30_000, 1_500, 3_000)
+                .setBufferDurationsMs(15_000, 30_000, 750, 3_000)
                 .build();
         return new ExoPlayer.Builder(context, renderers).setLoadControl(loadControl);
     }
