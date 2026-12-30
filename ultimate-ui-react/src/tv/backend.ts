@@ -38,6 +38,7 @@ export interface TvBackend {
   setRemoteMode(enabled: boolean): Promise<void>;
   exit(): Promise<void>;
   hideSplash(): Promise<void>;
+  log(message: string): Promise<void>;
   setSubtitles(enabled: boolean): Promise<void>;
   setAudioPreferences(language: string, quality: AudioQuality): Promise<void>;
   status(): Promise<PlayerStatus>;
@@ -91,6 +92,7 @@ function nativeBackend(): TvBackend {
     setRemoteMode: (enabled) => plugin.setRemoteMode({ enabled }),
     exit: () => plugin.exitApp(),
     hideSplash: () => plugin.hideSplash(),
+    log: (message) => plugin.log({ message }),
     setSubtitles: (enabled) => plugin.setSubtitlesEnabled({ enabled }),
     setAudioPreferences: (language, quality) => plugin.setAudioPreferences({ language, quality }),
     status: () => plugin.playerStatus(),
@@ -149,6 +151,7 @@ function stubBackend(): TvBackend {
     setRemoteMode: async () => undefined,
     exit: async () => console.info('[tv] stub exit'),
     hideSplash: async () => undefined,
+    log: async (message) => console.info(message),
     setSubtitles: async (enabled) => console.info('[tv] stub subtitles', enabled),
     setAudioPreferences: async (language, quality) => console.info('[tv] stub audio preferences', language, quality),
     status: async () => ({ positionMs: here(), durationMs: DURATION, playing, seekable: true, live: false }),

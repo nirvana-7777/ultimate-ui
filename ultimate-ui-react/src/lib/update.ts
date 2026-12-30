@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isNative, registerNativePlugin } from '@/lib/platform';
+import { whenPicture } from '@/lib/pictureGate';
 
 const URL_DEFAULT =
   (import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_UPDATE_URL ||
@@ -52,7 +53,7 @@ export function useUpdate() {
         return;
       }
     } catch { /* check again */ }
-    check().catch(() => undefined);
+    whenPicture().then(check).catch(() => undefined);
   }, [check]);
 
   const install = useCallback(async (u: UpdateInfo) => {

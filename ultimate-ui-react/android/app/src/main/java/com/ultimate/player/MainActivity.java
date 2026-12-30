@@ -22,12 +22,10 @@ public class MainActivity extends BridgeActivity {
     private OnBackPressedCallback tvBack;
 
     // ---- UltimateTV splash overlay (all devices; portrait/landscape artwork via drawable-port) ----
-    private static final long SPLASH_MIN_MS = 2000;
     private static final long SPLASH_MAX_MS = 10000;
-    private static final long SPLASH_FADE_MS = 400;
+    private static final long SPLASH_FADE_MS = 200;
     private final Handler splashHandler = new Handler(Looper.getMainLooper());
     private ImageView splashView;
-    private long splashShownAt;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -64,18 +62,12 @@ public class MainActivity extends BridgeActivity {
         splashView.setClickable(false);
         addContentView(splashView, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        splashShownAt = System.currentTimeMillis();
         splashHandler.postDelayed(this::hideSplash, SPLASH_MAX_MS);
     }
 
-    /** Fades the splash out, but never before SPLASH_MIN_MS so it does not just flicker. Safe to call repeatedly. */
+    /** Fades the splash out. Safe to call repeatedly. */
     void hideSplash() {
         if (splashView == null) return;
-        long wait = SPLASH_MIN_MS - (System.currentTimeMillis() - splashShownAt);
-        if (wait > 0) {
-            splashHandler.postDelayed(this::hideSplash, wait);
-            return;
-        }
         final ImageView view = splashView;
         splashView = null;
         splashHandler.removeCallbacksAndMessages(null);

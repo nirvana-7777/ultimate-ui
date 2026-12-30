@@ -31,7 +31,7 @@ export interface PluginListenerHandle {
 }
 
 export interface EmbeddedStateEvent {
-  state: 'buffering' | 'playing' | 'ended' | 'error' | 'stopped';
+  state: 'buffering' | 'firstframe' | 'playing' | 'ended' | 'error' | 'stopped';
   message?: string;
 }
 
@@ -114,6 +114,8 @@ export interface NativePlayerPlugin {
   exitApp(): Promise<void>;
   /** Android TV: fade out the native UltimateTV splash once the UI is ready. */
   hideSplash(): Promise<void>;
+  /** Writes to the Android log (tag UltimateZap), also in release builds. */
+  log(options: { message: string }): Promise<void>;
   /** Subtitles of the embedded player: off by default, whatever the stream marks as default. */
   setSubtitlesEnabled(options: { enabled: boolean }): Promise<void>;
   /** Preferred audio language ("" = stream default) and quality; applied to every stream that starts. */

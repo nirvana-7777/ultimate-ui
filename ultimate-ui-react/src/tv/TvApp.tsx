@@ -26,6 +26,8 @@ import { Guide } from './components/Guide';
 import { ContextMenu, type ContextInfo } from './components/ContextMenu';
 import { InfoBanner } from './components/InfoBanner';
 import { useUpdate } from '@/lib/update';
+import { whenPicture } from '@/lib/pictureGate';
+import { traceKey } from '@/lib/zapTrace';
 import { MainMenu, SettingsMenu, type MainMenuTarget, type SettingsItem } from './components/MainMenu';
 import { NumberEntry, VideoStatus } from './components/Overlays';
 import { TransportBar, type TransportKind } from './components/TransportBar';
@@ -127,6 +129,9 @@ export default function TvApp() {
   const toastTimer = useRef<number>();
   const update = useUpdate();
   const zapTimer = useRef<number>();
+  const lastZap = useRef(0);
+  /** Channel that was on before a run of quick presses: "last channel" goes back there. */
+  const burstFrom = useRef<string | null>(null);
   const exitArmed = useRef(false);
   const exitTimer = useRef<number>();
   const started = useRef(false);
@@ -173,10 +178,13 @@ export default function TvApp() {
     };
   }, [reloadCatalog]);
 
-  // Native UltimateTV splash stays up until the channel list is loaded (or failed).
+  // Native UltimateTV splash stays up until the first picture (or loading the channel list failed).
   useEffect(() => {
-    if (!catalog.loading) void backend.hideSplash().catch(() => undefined);
-  }, [backend, catalog.loading]);
+    if (catalog.loading) return;
+    const hide = () => void backend.hideSplash().catch(() => undefined);
+    if (catalog.error) hide();
+    else void whenPicture(6000).then(hide);
+  }, [backend, catalog.loading, catalog.error]);
 
   useEffect(() => {
     void backend.setRemoteMode(true);
@@ -324,11 +332,27 @@ export default function TvApp() {
       const i = from ? zapList.findIndex((c) => c.uid === from.uid) : -1;
       const target = zapList[(i + delta + zapList.length * 2) % zapList.length];
       if (target.uid === from?.uid) return showBanner();
+      traceKey(target.uid);
+      window.clearTimeout(zapTimer.current);
+      const now = Date.now();
+      const quick = now - lastZap.current < ZAP_COMMIT_MS;
+      lastZap.current = now;
+      if (!quick) {
+        // A single press starts at once.
+        burstFrom.current = currentUid.current;
+        play(target);
+        return;
+      }
       setPending(target);
       requestEpg(target);
       showBanner();
-      window.clearTimeout(zapTimer.current);
-      zapTimer.current = window.setTimeout(() => play(target), ZAP_COMMIT_MS);
+      zapTimer.current = window.setTimeout(() => {
+        const st = stateRef.current;
+        // Up and down again: that channel is already starting.
+        if (st.channel?.uid === target.uid && !st.catchup && st.status !== 'error') setPending(null);
+        else play(target);
+        if (burstFrom.current && burstFrom.current !== target.uid) previousUid.current = burstFrom.current;
+      }, ZAP_COMMIT_MS);
     },
     [zapList, pending, current, requestEpg, play, showBanner]
   );

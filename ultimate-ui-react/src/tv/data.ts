@@ -11,6 +11,8 @@ import { parseProgramTime } from '@/lib/time';
 import { createLimiter } from '@/lib/limiter';
 import type { TvBackend } from './backend';
 import { prefetchImages } from '@/lib/imageCache';
+import { pictureDown, pictureUp, whenPicture } from '@/lib/pictureGate';
+import { traceEnd, traceMark, traceStart } from '@/lib/zapTrace';
 import { catalogSignature, readCatalog, writeCatalog } from './catalogCache';
 import { isRestartEligible } from '@/lib/catchup';
 import { START_AT_WINDOW_START_MS } from '@/lib/timeshift';
@@ -70,12 +72,16 @@ export function useTvCatalog(service: EPGService) {
   });
   const [attempt, setAttempt] = useState(0);
   const signature = useRef(catalogSignature(state.channels, state.providers));
+  const startedFromCache = useRef(state.channels.length > 0);
 
   useEffect(() => {
     let cancelled = false;
     // Only a start without any channels shows the loading screen.
     setState((s) => (s.channels.length === 0 ? { ...s, loading: true, error: null } : s));
     (async () => {
+      // With a cached list the last channel starts at once: the refresh must not compete with it.
+      if (attempt === 0 && startedFromCache.current) await whenPicture();
+      if (cancelled) return;
       const raw = await service.loadProviders();
       const providers: TvProvider[] = raw
         .filter((p: any) => p.enabled !== false)
@@ -114,7 +120,7 @@ export function useTvCatalog(service: EPGService) {
       }
 
       // Logos are kept on the device: fetched quietly after start, shown from there next time.
-      setTimeout(() => prefetchImages(channels.map((c) => c.icon_url)), 3000);
+      void whenPicture().then(() => setTimeout(() => prefetchImages(channels.map((c) => c.icon_url)), 3000));
       const sig = catalogSignature(channels, providers);
       writeCatalog({ providers, channels });
       if (sig === signature.current) {
@@ -369,6 +375,7 @@ export function useTvEpg(service: EPGService): TvEpg {
       requested.current.add(uid);
       const { from, to } = win.current;
       limit(async () => {
+        await whenPicture();
         try {
           const programs = await service.fetchProgramsForChannel(
             channel.id,
@@ -437,6 +444,15 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
   useEffect(
     () =>
       backend.onState((e) => {
+        const shown = (end: 'frame' | 'error') => {
+          pictureUp();
+          const line = traceEnd(end);
+          if (line) void backend.log(line).catch(() => undefined);
+        };
+        if (e.state === 'firstframe') shown('frame');
+        else if (e.state === 'error') shown('error');
+        // Audio-only channels never render a frame.
+        else if (e.state === 'playing') window.setTimeout(pictureUp, 1500);
         setState((s) => {
           if (!s.channel && !s.recording && !s.event && !s.vod) return s;
           switch (e.state) {
@@ -487,8 +503,11 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
     async (channel: TvChannel, program: Program | null) => {
       const id = ++reqId.current;
       last.current = { channel, program };
+      pictureDown();
+      traceStart(channel.uid);
       setState({ channel, catchup: program, status: 'loading' });
       const fail = (error: string) => {
+        if (id === reqId.current) pictureUp();
         if (id === reqId.current) setState({ channel, catchup: program, status: 'error', error });
       };
       try {
@@ -533,6 +552,7 @@ export function useTvPlayback(service: EPGService, backend: TvBackend) {
           }
         }
         if (id !== reqId.current) return;
+        traceMark(channel.uid, 'play');
         await backend.play({
           url,
           title,

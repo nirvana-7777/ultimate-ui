@@ -1,4 +1,5 @@
 import { getConfig } from '@/lib/api';
+import { traceMark } from '@/lib/zapTrace';
 import { DRM_HEADER, parseDrmHeader, type DrmInfo } from '@/lib/drm';
 
 /** Backend routes that serve /manifest (and /manifest/url) per item kind. */
@@ -86,11 +87,13 @@ export async function resolveManifest(
   }
   if (!resp.ok) throw new Error(`Backend hat die Stream-Anfrage abgelehnt (HTTP ${resp.status})`);
   const manifest = await resp.json();
+  traceMark(`${provider}|${id}`, 'manifest');
   const drm = parseDrmHeader(resp.headers.get(DRM_HEADER));
   let url = streamOf(manifest);
   let originalMissing = false;
   if (drm) {
     const direct = await fetchStreamUrl(endpoint, base);
+    traceMark(`${provider}|${id}`, 'url');
     if (direct) url = direct;
     else originalMissing = true;
   }

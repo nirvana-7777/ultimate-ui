@@ -146,6 +146,12 @@ public class NativePlayerPlugin extends Plugin {
 
     /** The TV web app is ready: fade out the UltimateTV splash overlay. No-op on phones. */
     @PluginMethod
+    public void log(PluginCall call) {
+        android.util.Log.i("UltimateZap", call.getString("message", ""));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void hideSplash(PluginCall call) {
         Activity activity = getActivity();
         if (activity instanceof MainActivity) activity.runOnUiThread(((MainActivity) activity)::hideSplash);
@@ -204,6 +210,11 @@ public class NativePlayerPlugin extends Plugin {
                 if (state == Player.STATE_BUFFERING) emitState("buffering", null);
                 else if (state == Player.STATE_READY) emitState("playing", null);
                 else if (state == Player.STATE_ENDED) emitState("ended", null);
+            }
+
+            @Override
+            public void onRenderedFirstFrame() {
+                emitState("firstframe", null);
             }
 
             @Override
