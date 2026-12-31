@@ -19,6 +19,10 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager;
+import androidx.media3.exoplayer.drm.DrmSessionManager;
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
+import androidx.media3.exoplayer.drm.HttpMediaDrmCallback;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import org.json.JSONObject;
@@ -111,7 +115,39 @@ final class PlayerSupport {
                 .setReadTimeoutMs(15000);
         JSONObject headers = request.optJSONObject("headers");
         if (headers != null) http.setDefaultRequestProperties(toMap(headers));
-        return new DefaultMediaSourceFactory(http);
+        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(http);
+        DrmSessionManager custom = customDrm(request.optJSONObject("drm"));
+        if (custom != null) factory.setDrmSessionManagerProvider(item -> custom);
+        return factory;
+    }
+
+    /** Session manager for services with a custom license format; null = ExoPlayer's default handling. */
+    private static DrmSessionManager customDrm(@Nullable JSONObject drm) {
+        if (drm == null) return null;
+        JSONObject servers = drm.optJSONObject("servers");
+        JSONObject formats = drm.optJSONObject("formats");
+        if (servers == null || formats == null) return null;
+        // same preference order as buildMediaItem()
+        String keySystem = servers.has(WIDEVINE) ? WIDEVINE : PLAYREADY;
+        JSONObject format = formats.optJSONObject(keySystem);
+        if (format == null) return null;
+
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory();
+        HttpMediaDrmCallback callback = new HttpMediaDrmCallback(
+                servers.optString(keySystem), () -> new LicenseFormat(http.createDataSource(), format));
+        JSONObject headers = drm.optJSONObject("headers");
+        JSONObject own = headers != null ? headers.optJSONObject(keySystem) : null;
+        if (own != null) {
+            for (Map.Entry<String, String> header : toMap(own).entrySet()) {
+                // a User-Agent request property overrides the data source's default one
+                callback.setKeyRequestProperty(header.getKey(), header.getValue());
+            }
+        }
+        return new DefaultDrmSessionManager.Builder()
+                .setUuidAndExoMediaDrmProvider(
+                        WIDEVINE.equals(keySystem) ? C.WIDEVINE_UUID : C.PLAYREADY_UUID,
+                        FrameworkMediaDrm.DEFAULT_PROVIDER)
+                .build(callback);
     }
 
     /** Returns null (after reporting through the sink) when the request cannot be played. */

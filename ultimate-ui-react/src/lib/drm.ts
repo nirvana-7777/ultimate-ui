@@ -11,6 +11,7 @@
  * NOTE: a cross-origin fetch can only read this header if the backend lists
  * it in Access-Control-Expose-Headers (see CHANGES.md).
  */
+import { licenseFormat, type LicenseFormat } from '@/lib/drmFormat';
 import { isNative } from '@/lib/platform';
 
 export const DRM_HEADER = 'X-Kodi-Drm-Configs';
@@ -20,6 +21,8 @@ export interface DrmInfo {
   servers: Record<string, string>;
   /** key system -> extra license request headers (forbidden ones removed) */
   headers: Record<string, Record<string, string>>;
+  /** key system -> custom request/response format (absent = raw license) */
+  formats: Record<string, LicenseFormat>;
 }
 
 /** Headers a browser refuses to set from script; Shaka cannot send them (ExoPlayer in the app can). */
@@ -44,22 +47,19 @@ export function parseDrmHeader(value: string | null | undefined): DrmInfo | null
   if (!cfg || typeof cfg !== 'object' || Object.keys(cfg).length === 0) return null;
   const servers: DrmInfo['servers'] = {};
   const headers: DrmInfo['headers'] = {};
+  const formats: DrmInfo['formats'] = {};
   let sawLicenseServer = false;
 
   for (const [keySystem, entry] of Object.entries<any>(cfg || {})) {
     const lic = entry?.license;
     if (!lic?.server_url) continue;
     sawLicenseServer = true;
-    if (lic.req_data) {
-      let reqData = '';
-      try {
-        reqData = decodeB64Utf8(lic.req_data);
-      } catch {}
-      // {CHA-RAW} = send the raw CDM challenge, which is Shaka's default.
-      if (reqData !== '{CHA-RAW}') {
-        console.warn(`[drm] ${keySystem}: req_data "${reqData}" wird nicht unterstützt`);
-        continue;
-      }
+    try {
+      const format = licenseFormat(lic, lic.req_data ? decodeB64Utf8(lic.req_data) : '');
+      if (format) formats[keySystem] = format;
+    } catch (e) {
+      console.warn(`[drm] ${keySystem}: ${(e as Error).message}`);
+      continue;
     }
     servers[keySystem] = String(lic.server_url);
 
@@ -82,5 +82,5 @@ export function parseDrmHeader(value: string | null | undefined): DrmInfo | null
     // A license server exists but its request format is unsupported: real problem.
     throw new Error(`${DRM_HEADER} enthält keinen nutzbaren Lizenzserver`);
   }
-  return { servers, headers };
+  return { servers, headers, formats };
 }

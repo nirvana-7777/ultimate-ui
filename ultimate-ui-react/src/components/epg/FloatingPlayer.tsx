@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import type { DrmInfo } from '@/lib/drm';
+import { unwrapLicense, wrapChallenge } from '@/lib/drmFormat';
 import { useToast } from '@/lib/toast';
 import { isNative } from '@/lib/platform';
 import { playNative } from '@/lib/nativePlayer';
@@ -284,7 +285,7 @@ export function FloatingPlayer({ state, onClose }: Props) {
             const { servers } = state.drm;
             player.configure({ drm: { servers } });
             // License requests need the headers from X-Kodi-Drm-Configs
-            // (e.g. CID). The request is raw-challenge POST = Shaka default.
+            // (e.g. CID), some also a custom body (req_data/wrapper).
             // Reads drmRef so a timeshift switch can replace the license info.
             player.getNetworkingEngine().registerRequestFilter(
               (type: number, request: any) => {
@@ -295,6 +296,28 @@ export function FloatingPlayer({ state, onClose }: Props) {
                   (k) => current.servers[k] === request.uris[0]
                 );
                 Object.assign(request.headers, ks ? current.headers[ks] : {});
+                const format = ks ? current.formats[ks] : undefined;
+                if (format && request.body) {
+                  const body = ArrayBuffer.isView(request.body)
+                    ? new Uint8Array(request.body.buffer, request.body.byteOffset, request.body.byteLength)
+                    : new Uint8Array(request.body);
+                  request.body = wrapChallenge(format, body);
+                }
+              }
+            );
+            player.getNetworkingEngine().registerResponseFilter(
+              (type: number, response: any) => {
+                if (type !== shaka.net.NetworkingEngine.RequestType.LICENSE) return;
+                const current = drmRef.current;
+                if (!current) return;
+                const uri = response.originalUri || response.uri;
+                const ks = Object.keys(current.servers).find((k) => current.servers[k] === uri);
+                const format = ks ? current.formats[ks] : undefined;
+                if (!format) return;
+                const data = ArrayBuffer.isView(response.data)
+                  ? new Uint8Array(response.data.buffer, response.data.byteOffset, response.data.byteLength)
+                  : new Uint8Array(response.data);
+                response.data = unwrapLicense(format, data);
               }
             );
           }
