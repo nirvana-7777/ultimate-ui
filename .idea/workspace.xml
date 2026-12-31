@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="support more drm formats" />
+    <list default="true" id="26a67a20-b618-41a8-9b0d-40ca26281999" name="Changes" comment="backend epg" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -84,14 +84,6 @@
       <workItem from="1768399893477" duration="2236000" />
       <workItem from="1768403116851" duration="13560000" />
       <workItem from="1768480467536" duration="685000" />
-    </task>
-    <task id="LOCAL-00274" summary="catchuo window">
-      <option name="closed" value="true" />
-      <created>1797344113290</created>
-      <option name="number" value="00274" />
-      <option name="presentableId" value="LOCAL-00274" />
-      <option name="project" value="LOCAL" />
-      <updated>1797344113290</updated>
     </task>
     <task id="LOCAL-00275" summary="timer dialog">
       <option name="closed" value="true" />
@@ -477,7 +469,15 @@
       <option name="project" value="LOCAL" />
       <updated>1798717997047</updated>
     </task>
-    <option name="localTasksCounter" value="323" />
+    <task id="LOCAL-00323" summary="backend epg">
+      <option name="closed" value="true" />
+      <created>1798718722206</created>
+      <option name="number" value="00323" />
+      <option name="presentableId" value="LOCAL-00323" />
+      <option name="project" value="LOCAL" />
+      <updated>1798718722206</updated>
+    </task>
+    <option name="localTasksCounter" value="324" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -495,7 +495,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="add local recordings thumbnail" />
     <MESSAGE value="catchuo window" />
     <MESSAGE value="timer dialog" />
     <MESSAGE value="add bookmarks" />
@@ -520,6 +519,7 @@
     <MESSAGE value="bump version" />
     <MESSAGE value="fast picture" />
     <MESSAGE value="support more drm formats" />
-    <option name="LAST_COMMIT_MESSAGE" value="support more drm formats" />
+    <MESSAGE value="backend epg" />
+    <option name="LAST_COMMIT_MESSAGE" value="backend epg" />
   </component>
 </project>

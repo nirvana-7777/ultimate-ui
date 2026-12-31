@@ -39,15 +39,20 @@ def from_webepg(client: WebEPGClient, channels, start, end, provider=None) -> Pr
             raise
         # WebEPG without the batch endpoint
         return _one_by_one(
-            channels, lambda c: client.get_channel_programs(c, start, end, provider=provider)
+            channels,
+            lambda c: client.get_channel_programs(c, start, end, provider=provider),
         )
     programs = data.get("programs") if isinstance(data, dict) else None
     if not isinstance(programs, dict):
-        raise UpstreamError(client.service_name, "WebEPG returned an unexpected program list")
+        raise UpstreamError(
+            client.service_name, "WebEPG returned an unexpected program list"
+        )
     return programs
 
 
-def from_backend(client: UltimateBackendClient, channels, start, end, provider) -> Programs:
+def from_backend(
+    client: UltimateBackendClient, channels, start, end, provider
+) -> Programs:
     def single(channel):
         return backend_epg.get_programs(client, provider, channel, start, end)
 
@@ -58,7 +63,11 @@ def from_backend(client: UltimateBackendClient, channels, start, end, provider) 
         data = client._request(
             "GET",
             f"/api/providers/{_seg(provider)}/epg/grid",
-            params={"channels": ",".join(channels), "start_time": start, "end_time": end},
+            params={
+                "channels": ",".join(channels),
+                "start_time": start,
+                "end_time": end,
+            },
         )
     except UpstreamError as e:
         if e.status == 416:
@@ -67,7 +76,9 @@ def from_backend(client: UltimateBackendClient, channels, start, end, provider) 
         return _one_by_one(channels, single)
     grid = data.get("grid") if isinstance(data, dict) else None
     if not isinstance(grid, dict):
-        raise UpstreamError(client.service_name, "Ultimate Backend returned an unexpected grid")
+        raise UpstreamError(
+            client.service_name, "Ultimate Backend returned an unexpected grid"
+        )
     return {
         c: [
             backend_epg.to_program(c, e)
