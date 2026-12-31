@@ -41,7 +41,7 @@ from flask import (
 )
 from werkzeug.exceptions import HTTPException
 
-from . import __version__
+from . import __version__, backend_epg, epg_batch
 from .api_client import (
     RecordingServiceClient,
     UltimateBackendClient,
@@ -100,6 +100,16 @@ def get_ultimate_backend_client() -> UltimateBackendClient:
                 timeout=_get_config_value("ultimate_backend.timeout", 10),
             )
         return _ultimate_backend_client
+
+
+def _epg_from_backend() -> bool:
+    return str(_get_config_value("epg.source", "webepg")).lower() == "backend"
+
+
+def _epg_channels():
+    if _epg_from_backend():
+        return backend_epg.get_channels(get_ultimate_backend_client())
+    return get_webepg_client().get_channels()
 
 
 def get_recording_service_client() -> RecordingServiceClient:
@@ -778,7 +788,7 @@ def api_get_channels():
     page = _int_arg("page", 0, 0, 1_000_000)
     limit = _int_arg("limit", 20, 1, 200)
 
-    all_channels = get_webepg_client().get_channels()
+    all_channels = _epg_channels()
     start_idx = page * limit
     end_idx = start_idx + limit
     return jsonify(
@@ -803,16 +813,46 @@ def api_get_channel_programs(channel_id):
     if not end:
         end = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
 
-    programs = get_webepg_client().get_channel_programs(
-        channel_id, start, end, provider=request.args.get("provider") or None
-    )
+    provider = request.args.get("provider") or None
+    if _epg_from_backend():
+        if not provider:
+            raise ClientError("provider is required when the EPG source is the backend")
+        programs = backend_epg.get_programs(
+            get_ultimate_backend_client(), provider, channel_id, start, end
+        )
+    else:
+        programs = get_webepg_client().get_channel_programs(
+            channel_id, start, end, provider=provider
+        )
     return jsonify({"success": True, "programs": programs, "channel_id": channel_id})
+
+
+@app.route("/api/programs")
+def api_get_programs_batch():
+    """Programs of several channels (repeated ``channel`` parameter)."""
+    channels = list(dict.fromkeys(c for c in request.args.getlist("channel") if c))
+    start = request.args.get("start")
+    end = request.args.get("end")
+    if not channels or len(channels) > 100 or not start or not end:
+        raise ClientError("start, end and 1 to 100 channel parameters are required")
+    provider = request.args.get("provider") or None
+    if _epg_from_backend():
+        if not provider:
+            raise ClientError("provider is required when the EPG source is the backend")
+        programs = epg_batch.from_backend(
+            get_ultimate_backend_client(), channels, start, end, provider
+        )
+    else:
+        programs = epg_batch.from_webepg(
+            get_webepg_client(), channels, start, end, provider
+        )
+    return jsonify({"success": True, "programs": programs})
 
 
 @app.route("/api/epg/refresh")
 def api_refresh_epg():
     """Fresh channel list."""
-    channels = get_webepg_client().get_channels()
+    channels = _epg_channels()
     return jsonify(
         {
             "success": True,

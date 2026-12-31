@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 import type { Channel, Program } from '@/lib/types';
 import { ProgramCache } from './programCache';
+import { loadPrograms } from './programBatcher';
 import {
   calculateDuration,
   calculateProgress,
@@ -116,13 +117,14 @@ export class EPGService {
       if (cached) return cached;
     }
 
-    let url = `/api/channels/${channelId}/programs?start=${startDate.toISOString()}&end=${endDate.toISOString()}`;
-    if (provider) url += `&provider=${encodeURIComponent(provider)}`;
-    const data = await api.get<any>(url, { signal: opts?.signal });
-
-    let programs: Program[] = [];
-    if (data?.success && Array.isArray(data.programs)) programs = data.programs;
-    else if (Array.isArray(data)) programs = data;
+    // Without a provider the backend source cannot resolve a channel, but WebEPG can.
+    let programs: Program[] = await loadPrograms(
+      String(channelId),
+      startDate,
+      endDate,
+      provider,
+      opts?.signal
+    );
 
     // The EPG server can return the detailed row and the provider-event row of one
     // slot separately; only the latter carries epg_event_id. Fold them into one.

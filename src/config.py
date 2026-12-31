@@ -30,9 +30,17 @@ def _int_env(name: str, value: str) -> int:
         raise ConfigError(f"Environment variable {name} must be an integer") from e
 
 
+def _epg_source(name: str, value: str) -> str:
+    source = value.lower()
+    if source not in ("webepg", "backend"):
+        raise ConfigError(f"Environment variable {name} must be 'webepg' or 'backend'")
+    return source
+
+
 # env var -> (dotted config path, caster). Empty values are ignored so that
 # `FOO=${FOO:-}` style compose files do not blank out the YAML setting.
 ENV_VARS: List[Tuple[str, str, Callable[[str, str], Any]]] = [
+    ("EPG_SOURCE", "epg.source", _epg_source),
     ("WEBEPG_URL", "webepg.url", lambda n, v: v),
     ("WEBEPG_TIMEOUT", "webepg.timeout", _int_env),
     ("ULTIMATE_BACKEND_URL", "ultimate_backend.url", lambda n, v: v),
@@ -54,6 +62,8 @@ class Config:
     """Configuration manager with YAML and environment variable support."""
 
     DEFAULT_CONFIG: Dict[str, Any] = {
+        # "webepg" (full EPG) or "backend" (basic EPG, no WebEPG installation needed)
+        "epg": {"source": "webepg"},
         "webepg": {"url": "http://localhost:8080", "timeout": 10},
         "ultimate_backend": {
             "url": "http://localhost:3000",  # internal - used by Flask (download route)

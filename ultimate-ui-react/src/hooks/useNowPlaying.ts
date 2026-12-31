@@ -3,7 +3,7 @@ import type { EPGService } from '@/services/epgService';
 import type { Channel, Program } from '@/lib/types';
 import { createLimiter } from '@/lib/limiter';
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 40; // requests are batched, see programBatcher
 const WINDOW_MS = 6 * 3_600_000;
 const TICK_MS = 30_000;
 

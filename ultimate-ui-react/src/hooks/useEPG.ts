@@ -16,7 +16,7 @@ export interface EPGData {
   paginationBlocked: boolean;
 }
 
-const CONCURRENCY = 8;
+const CONCURRENCY = 40; // requests are batched, see programBatcher
 const LIVE_TICK_MS = 30_000;
 const MIN_REFRESH_SECONDS = 30;
 

@@ -336,7 +336,7 @@ export function toTimed(programs: Program[]): TimedProgram[] {
  * are computed from the clock, not from flags, so they are always current.
  */
 export function useTvEpg(service: EPGService): TvEpg {
-  const limit = useMemo(() => createLimiter(4), []);
+  const limit = useMemo(() => createLimiter(40), []); // batched, see programBatcher
   const data = useRef(new Map<string, TimedProgram[]>());
   const requested = useRef(new Set<string>());
   const failedAt = useRef(new Map<string, number>());

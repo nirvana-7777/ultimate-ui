@@ -16,6 +16,8 @@ services:
     environment:
       - ULTIMATE_UI_CONFIG=/app/config/config.yaml
       - WEBEPG_URL=http://webepg:8080
+      # Without WebEPG: basic EPG from the Ultimate Backend
+      # - EPG_SOURCE=backend
       - ULTIMATE_BACKEND_URL=http://ultimate-backend:7779
       - UI_THEME=dark
       - UI_REFRESH_INTERVAL=300
